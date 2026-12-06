@@ -143,8 +143,69 @@ jobs:
             *-portable.zip.sha256
           if-no-files-found: error
 
+  # MSYS2 has no 32-bit QEMU any more, so the 32-bit zip is Stefan Weil's last w32 installer, unpacked
+  # (no installation, no administrator rights) and repackaged in the same shape as the others.
+  package32:
+    name: QEMU portable / win32
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: true   # qemu.weilnetz.de may be unreachable or have no w32 build
+    steps:
+      - name: Download and unpack the newest w32 installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $index = 'https://qemu.weilnetz.de/w32/'
+          $html = (Invoke-WebRequest $index -UseBasicParsing).Content
+          $file = [regex]::Matches($html, 'qemu-w32-setup-(\d{8})\.exe') | Sort-Object { $_.Groups[1].Value } -Descending | Select-Object -First 1
+          if (-not $file) { throw 'No qemu-w32-setup-*.exe in the listing' }
+          $name = $file.Value
+          Invoke-WebRequest "$index$name" -OutFile $name -UseBasicParsing
+          Invoke-WebRequest "$index$($name -replace '\.exe$', '.sha512')" -OutFile "$name.sha512" -UseBasicParsing
+          $expected = ((Get-Content "$name.sha512" -Raw).Trim() -split '\s+')[0].ToLower()
+          $actual = (Get-FileHash $name -Algorithm SHA512).Hash.ToLower()
+          if ($expected -ne $actual) { throw "SHA-512 mismatch for $name" }
+
+          # NSIS installers are archives: 7-Zip (preinstalled on the runner) unpacks them.
+          7z x $name -oraw -y | Out-Null
+          Remove-Item -Recurse -Force 'raw/$PLUGINSDIR', 'raw/$R0' -ErrorAction SilentlyContinue
+          Get-ChildItem raw -Filter 'uninstall*' | Remove-Item -Force
+          if (-not (Test-Path 'raw/qemu-system-i386.exe') -and -not (Test-Path 'raw/qemu-system-x86_64.exe')) { throw 'The installer holds no qemu-system-*.exe' }
+
+          # A missing DLL must fail the step, not open a "System Error" dialog that waits forever.
+          Add-Type -Namespace Native -Name Kernel32 -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          [Native.Kernel32]::SetErrorMode(0x8003) | Out-Null
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $line = (& "$PWD\raw\qemu-img.exe" --version | Select-Object -First 1)
+          if ($LASTEXITCODE -ne 0) { throw 'qemu-img --version failed' }
+          if ($line -notmatch '(\d+\.\d+\.\d+)') { throw "Cannot read the version from: $line" }
+          $version = $Matches[1]
+          foreach ($exe in Get-ChildItem raw -Filter 'qemu-system-*.exe' | Where-Object { $_.Name -notmatch 'w\.exe$' } | Select-Object -First 3) {
+            & $exe.FullName --version
+            if ($LASTEXITCODE -ne 0) { throw "$($exe.Name) --version failed ($LASTEXITCODE)" }
+          }
+          & "$PWD\raw\qemu-img.exe" create -f qcow2 test.qcow2 1G
+          if ($LASTEXITCODE -ne 0) { throw 'qemu-img create failed' }
+
+          $dir = "qemu-$version"
+          Move-Item raw $dir
+          "QEMU $version for Windows (win32), the w32 build of $index repackaged without the installer.`r`nPortable: unpack anywhere and run qemu-system-*.exe. Made by ${{ github.server_url }}/${{ github.repository }}." | Set-Content "$dir/README.txt"
+          $zip = "qemu-$version-win32-portable.zip"
+          Compress-Archive -Path $dir -DestinationPath $zip -CompressionLevel Optimal
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Set-Content "$zip.sha256" -Encoding ascii
+          Get-ChildItem *-portable.zip*
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: qemu-portable-win32
+          path: |
+            *-portable.zip
+            *-portable.zip.sha256
+          if-no-files-found: error
+
   publish:
-    needs: package
+    needs: [package, package32]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:

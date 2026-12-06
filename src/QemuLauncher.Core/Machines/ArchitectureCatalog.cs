@@ -21,7 +21,7 @@ public sealed partial class ArchitectureCatalog
     /// <summary>Raised after <see cref="Save"/> or <see cref="Remove"/>.</summary>
     public event EventHandler? Changed;
 
-    /// <summary>The architectures enabled out of the box: x86-64, AArch64 and 32-bit ARM.</summary>
+    /// <summary>The architectures enabled out of the box: x86-64, AArch64 and 32-bit ARM (virt) and 32-bit ARM Zynq-7000.</summary>
     public static IReadOnlyList<ArchitectureProfile> BuiltIn { get; } =
     [
         new()
@@ -92,6 +92,29 @@ public sealed partial class ArchitectureCatalog
             UefiCode = "edk2-arm-code.fd",
             UefiVars = "edk2-arm-vars.fd",
             UefiRequired = true,
+            IsBuiltIn = true,
+        },
+        new()
+        {
+            // Xilinx Zynq-7000 (Zynq 7010/7020: dual Cortex-A9, hard-float ABI = "armhf"). The board has no PCI:
+            // the SD card is the disk, the built-in Cadence GEM is the NIC, the console is the UART.
+            Id = "armhf-zynq",
+            DisplayName = "ARM 32-bit armhf (Zynq-7010)",
+            Executable = "qemu-system-arm",
+            DefaultMachine = "xilinx-zynq-a9",
+            Machines = ["xilinx-zynq-a9"],
+            DefaultCpu = "cortex-a9",
+            Cpus = ["cortex-a9"],
+            Accelerators = ["tcg"],
+            DefaultMemoryMb = 512,
+            DefaultCores = 2,
+            DiskBus = StorageBus.Sd,
+            CdromBus = StorageBus.Sd,
+            NetworkDevice = string.Empty,
+            VideoDevice = "none",
+            UsbController = string.Empty,
+            UsbInputDevices = [],
+            UefiRequired = false,
             IsBuiltIn = true,
         },
     ];

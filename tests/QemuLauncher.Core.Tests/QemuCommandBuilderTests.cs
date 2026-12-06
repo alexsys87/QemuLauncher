@@ -88,6 +88,26 @@ public sealed class QemuCommandBuilderTests
     }
 
     [Fact]
+    public void Zynq_board_uses_sd_card_and_built_in_nic()
+    {
+        var vm = VmConfig.CreateFor(Arch("armhf-zynq"), "zynq");
+        vm.KernelPath = "uImage";
+        vm.DtbPath = "zynq-zc702.dtb";
+        vm.Disks.Add(new VmDisk { Path = "sd.img", Format = DiskFormat.Raw });
+
+        var cmd = QemuCommandBuilder.Build(vm, Arch("armhf-zynq"), null, "zynq");
+
+        Assert.Equal("qemu-system-arm.exe", cmd.Executable);
+        Has(cmd, "-machine | xilinx-zynq-a9");
+        Has(cmd, "-cpu | cortex-a9");
+        Has(cmd, "-drive | if=sd,id=disk0,format=raw,file=sd.img");
+        Has(cmd, "-nic | user");
+        HasNot(cmd, "virtio");
+        HasNot(cmd, "xhci");
+        HasNot(cmd, "pflash");
+    }
+
+    [Fact]
     public void Network_port_forwards_and_no_network()
     {
         var vm = VmConfig.CreateFor(Arch("x86_64"), "srv");

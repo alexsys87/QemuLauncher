@@ -24,6 +24,7 @@ public sealed record BusOption(StorageBus? Value, string Text)
         new(StorageBus.Scsi, "SCSI"),
         new(StorageBus.Nvme, "NVMe"),
         new(StorageBus.Usb, "USB"),
+        new(StorageBus.Sd, "SD"),
     ];
 
     public static IReadOnlyList<BusOption> Fixed { get; } = All.Skip(1).ToList();

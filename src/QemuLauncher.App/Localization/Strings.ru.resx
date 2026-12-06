@@ -248,6 +248,10 @@
   <data name="Qemu_NotAQemuFolder" xml:space="preserve"><value>В {0} нет qemu-system-*.exe (проверена и папка «bin»).</value></data>
   <data name="Qemu_Download" xml:space="preserve"><value>Скачать QEMU</value></data>
   <data name="Qemu_Source" xml:space="preserve"><value>Источник</value></data>
+  <data name="Qemu_Host" xml:space="preserve"><value>Архитектура Windows</value></data>
+  <data name="Qemu_HostX64" xml:space="preserve"><value>64-разрядная (x64)</value></data>
+  <data name="Qemu_HostArm64" xml:space="preserve"><value>ARM64 (Windows on ARM)</value></data>
+  <data name="Qemu_HostX86" xml:space="preserve"><value>32-разрядная (x86)</value></data>
   <data name="Qemu_SourceWeilnetz" xml:space="preserve"><value>qemu.weilnetz.de (ссылка с qemu.org, установщик)</value></data>
   <data name="Qemu_SourcePortable" xml:space="preserve"><value>GitHub Releases (портативный zip)</value></data>
   <data name="Qemu_WeilnetzText" xml:space="preserve"><value>Сборки Стефана Вайля для Windows, ссылка с qemu.org. Включены все архитектуры (x86-64, ARM, RISC-V…). Собираются из ветки разработки и подписаны просроченным сертификатом, Windows может предупредить. Установщик запросит права администратора; перед запуском проверяется SHA-512.</value></data>

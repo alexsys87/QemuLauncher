@@ -17,6 +17,9 @@ public enum StorageBus
 
     /// <summary>usb-storage on the xHCI controller.</summary>
     Usb,
+
+    /// <summary>SD card slot of the board (-drive if=sd): Zynq and other boards without PCI.</summary>
+    Sd,
 }
 
 /// <summary>
@@ -55,7 +58,7 @@ public sealed class ArchitectureProfile
 
     public StorageBus CdromBus { get; set; } = StorageBus.Scsi;
 
-    /// <summary>Network card model, e.g. "e1000", "virtio-net-pci".</summary>
+    /// <summary>Network card model, e.g. "e1000", "virtio-net-pci". Empty: the board's built-in NIC (-nic user).</summary>
     public string NetworkDevice { get; set; } = "virtio-net-pci";
 
     /// <summary>Video device added with -device; "none" adds nothing.</summary>

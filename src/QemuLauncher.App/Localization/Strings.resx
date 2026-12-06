@@ -248,6 +248,10 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Qemu_NotAQemuFolder" xml:space="preserve"><value>{0} has no qemu-system-*.exe (also checked its "bin").</value></data>
   <data name="Qemu_Download" xml:space="preserve"><value>Download QEMU</value></data>
   <data name="Qemu_Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Qemu_Host" xml:space="preserve"><value>Windows architecture</value></data>
+  <data name="Qemu_HostX64" xml:space="preserve"><value>64-bit (x64)</value></data>
+  <data name="Qemu_HostArm64" xml:space="preserve"><value>ARM64 (Windows on ARM)</value></data>
+  <data name="Qemu_HostX86" xml:space="preserve"><value>32-bit (x86)</value></data>
   <data name="Qemu_SourceWeilnetz" xml:space="preserve"><value>qemu.weilnetz.de (official link, installer)</value></data>
   <data name="Qemu_SourcePortable" xml:space="preserve"><value>GitHub Releases (portable zip)</value></data>
   <data name="Qemu_WeilnetzText" xml:space="preserve"><value>Stefan Weil's Windows builds linked from qemu.org. All targets included (x86-64, ARM, RISC-V…). They are built from the development branch and signed with an expired certificate, so Windows may warn. The installer asks for administrator rights; SHA-512 is checked before it runs.</value></data>

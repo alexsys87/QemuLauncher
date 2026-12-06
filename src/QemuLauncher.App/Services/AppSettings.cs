@@ -53,6 +53,9 @@ public sealed class AppSettings
     /// <summary>Where "Download QEMU" looks first.</summary>
     public QemuLauncher.Core.Qemu.QemuSource QemuSource { get; set; } = QemuLauncher.Core.Qemu.QemuSource.Weilnetz;
 
+    /// <summary>Architecture of the QEMU build to download; null = the one that fits this computer.</summary>
+    public QemuLauncher.Core.Qemu.QemuHost? QemuHost { get; set; }
+
     /// <summary>GitHub repository (owner/name) whose "qemu-portable" release holds portable builds.</summary>
     public string PortableRepository { get; set; } = "alexsys87/QemuLauncher";
 }

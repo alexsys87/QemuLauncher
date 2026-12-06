@@ -77,6 +77,7 @@ public partial class App : Application
         services.AddSingleton<DialogService>();
         services.AddSingleton<UpdateService>();
         services.AddSingleton<QemuService>();
+        services.AddSingleton<ConsoleWindowService>();
         services.AddSingleton<VmManager>();
         services.AddSingleton<Navigator>();
 

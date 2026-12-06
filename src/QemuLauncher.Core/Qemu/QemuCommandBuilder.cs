@@ -29,6 +29,12 @@ public enum ProblemKind
     /// are overlapping"), so the command uses one core (a warning only). Detail: the configured core count.
     /// </summary>
     ZynqSingleCore,
+
+    /// <summary>
+    /// The built-in console is chosen but the extra arguments already define serial ports and none of them is
+    /// "vc", so the console has nowhere to go (a warning only).
+    /// </summary>
+    ConsoleSerialTaken,
 }
 
 public sealed record BuildProblem(ProblemKind Kind, string? Detail, bool IsError);
@@ -55,9 +61,10 @@ public static class QemuCommandBuilder
 
     /// <summary>
     /// Builds the command. With <paramref name="qemu"/> null (no QEMU yet: preview) files are not checked and
-    /// data files are left as bare names.
+    /// data files are left as bare names. <paramref name="consolePort"/> is the local TCP port of the built-in
+    /// console (<see cref="SerialConsoleMode.Builtin"/>); without it the preview shows "PORT".
     /// </summary>
-    public static QemuCommand Build(VmConfig vm, ArchitectureProfile profile, QemuInstallation? qemu, string vmFolder, int? qmpPort = null)
+    public static QemuCommand Build(VmConfig vm, ArchitectureProfile profile, QemuInstallation? qemu, string vmFolder, int? qmpPort = null, int? consolePort = null)
     {
         ArgumentNullException.ThrowIfNull(vm);
         ArgumentNullException.ThrowIfNull(profile);
@@ -306,11 +313,12 @@ public static class QemuCommandBuilder
             Add("-qmp", $"tcp:127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)},server=on,wait=off");
         }
 
+        var extras = new List<string>();
         foreach (var extra in new[] { profile.ExtraArguments, vm.ExtraArguments })
         {
             if (CommandLine.Split(extra) is { } parts)
             {
-                args.AddRange(parts);
+                extras.AddRange(parts);
             }
             else
             {
@@ -318,7 +326,47 @@ public static class QemuCommandBuilder
             }
         }
 
+        if (vm.SerialConsole == SerialConsoleMode.Builtin)
+        {
+            AddConsole(vm, consolePort, args, extras, problems);
+        }
+
+        args.AddRange(extras);
+
         return new QemuCommand(executable, args, problems, varsTemplate, varsPath);
+    }
+
+    /// <summary>The -serial value of the built-in console: QEMU listens on the port and waits for the program.</summary>
+    public static string ConsoleSerialTarget(int? port) =>
+        $"tcp:127.0.0.1:{port?.ToString(CultureInfo.InvariantCulture) ?? "PORT"},server=on,wait=on,nodelay=on";
+
+    /// <summary>
+    /// Puts the console on serial port N: "-serial null" for the ports before it. When the extra arguments
+    /// already have -serial options (older VMs: "-serial null -serial vc"), their "vc" port becomes the console.
+    /// </summary>
+    private static void AddConsole(VmConfig vm, int? port, List<string> args, List<string> extras, List<BuildProblem> problems)
+    {
+        var target = ConsoleSerialTarget(port);
+        var serials = Enumerable.Range(0, Math.Max(0, extras.Count - 1)).Where(i => extras[i] is "-serial" or "--serial").ToList();
+        if (serials.Count > 0)
+        {
+            var vc = serials.FirstOrDefault(i => extras[i + 1] == "vc" || extras[i + 1].StartsWith("vc:", StringComparison.Ordinal), -1);
+            if (vc < 0)
+            {
+                problems.Add(new BuildProblem(ProblemKind.ConsoleSerialTaken, null, false));
+                return;
+            }
+
+            extras[vc + 1] = target;
+            return;
+        }
+
+        for (int i = 0; i < Math.Clamp(vm.ConsoleSerialPort, 0, 3); i++)
+        {
+            args.AddRange(["-serial", "null"]);
+        }
+
+        args.AddRange(["-serial", target]);
     }
 
     /// <summary>"auto" expands to the profile's list; QEMU tries them in order.</summary>

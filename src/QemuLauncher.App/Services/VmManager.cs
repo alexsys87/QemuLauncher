@@ -13,11 +13,13 @@ public sealed class VmManager : IDisposable
 {
     private readonly SettingsService _settings;
     private readonly QemuService _qemu;
+    private readonly ConsoleWindowService _consoles;
 
-    public VmManager(SettingsService settings, QemuService qemu)
+    public VmManager(SettingsService settings, QemuService qemu, ConsoleWindowService consoles)
     {
         _settings = settings;
         _qemu = qemu;
+        _consoles = consoles;
     }
 
     public ObservableCollection<VmItemViewModel> Machines { get; } = [];
@@ -126,8 +128,8 @@ public sealed class VmManager : IDisposable
     public ArchitectureProfile? ProfileOf(VmConfig config) => _qemu.Catalog.Find(config.ArchitectureId);
 
     /// <summary>Command for a VM with the current QEMU (null QEMU: preview with bare file names).</summary>
-    public QemuCommand? BuildCommand(StoredVm vm, int? qmpPort = null) =>
-        ProfileOf(vm.Config) is { } profile ? QemuCommandBuilder.Build(vm.Config, profile, _qemu.Installation, vm.Folder, qmpPort) : null;
+    public QemuCommand? BuildCommand(StoredVm vm, int? qmpPort = null, int? consolePort = null) =>
+        ProfileOf(vm.Config) is { } profile ? QemuCommandBuilder.Build(vm.Config, profile, _qemu.Installation, vm.Folder, qmpPort, consolePort) : null;
 
     /// <summary>Starts QEMU for the VM; returns an error text for the user or null.</summary>
     public string? Start(VmItemViewModel item)
@@ -143,7 +145,22 @@ public sealed class VmManager : IDisposable
         }
 
         var port = VmProcess.GetFreePort();
-        var command = BuildCommand(item.Vm, port)!;
+        int? consolePort = null;
+        if (item.Vm.Config.SerialConsole == SerialConsoleMode.Builtin)
+        {
+            do
+            {
+                consolePort = VmProcess.GetFreePort();
+            }
+            while (consolePort == port);
+        }
+
+        var command = BuildCommand(item.Vm, port, consolePort)!;
+        if (consolePort is { } cp && !command.Arguments.Contains(QemuCommandBuilder.ConsoleSerialTarget(cp)))
+        {
+            // The extra arguments set up the serial ports themselves (see ProblemKind.ConsoleSerialTaken).
+            consolePort = null;
+        }
         if (!command.CanStart)
         {
             return string.Join(Environment.NewLine, command.Problems.Where(p => p.IsError).Select(Describe));
@@ -151,8 +168,12 @@ public sealed class VmManager : IDisposable
 
         try
         {
-            var process = VmProcess.Start(command, port, Path.Combine(item.Vm.Folder, "qemu.log"));
+            var process = VmProcess.Start(command, port, Path.Combine(item.Vm.Folder, "qemu.log"), consolePort, Path.Combine(item.Vm.Folder, "console.log"));
             item.Attach(process);
+            if (process.Console is not null && !App.IsSmokeTest)
+            {
+                _consoles.Open(item);
+            }
             item.Vm.Config.LastStarted = DateTimeOffset.Now;
             try
             {

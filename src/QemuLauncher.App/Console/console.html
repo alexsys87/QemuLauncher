@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- The console window of QemuLauncher: xterm.js (MIT, see xterm-LICENSE.txt) in WebView2.
+     The host (ConsoleWindow.xaml.cs) inlines xterm.css, xterm.js and addon-fit.js at the markers below.
+     Messages to the host: {type: "ready" | "input" | "copy" | "paste" | "fontSize"}; from the host: a string
+     of base64 output bytes, or {type: "paste", text} / {type: "clear"} / {type: "font", size}. -->
+<!--XTERM_LICENSE-->
+<style>
+/*XTERM_CSS*/
+html, body { margin: 0; height: 100%; background: #0c0c0c; overflow: hidden; }
+#terminal { position: absolute; top: 4px; right: 0; bottom: 0; left: 6px; }
+</style>
+</head>
+<body>
+<div id="terminal"></div>
+<script>/*XTERM_JS*/</script>
+<script>/*FIT_JS*/</script>
+<script>
+(function () {
+  "use strict";
+  var host = window.chrome && window.chrome.webview;
+  function send(message) { if (host) { host.postMessage(message); } }
+
+  var term = new Terminal({
+    fontFamily: '"Cascadia Mono", Consolas, "Courier New", monospace',
+    fontSize: 14,
+    scrollback: 20000,
+    cursorBlink: true,
+    rightClickSelectsWord: false,
+    theme: {
+      background: "#0c0c0c", foreground: "#cccccc", cursor: "#ffffff", selectionBackground: "#264f78",
+      black: "#0c0c0c", red: "#c50f1f", green: "#13a10e", yellow: "#c19c00", blue: "#3b78ff", magenta: "#881798",
+      cyan: "#3a96dd", white: "#cccccc", brightBlack: "#767676", brightRed: "#e74856", brightGreen: "#16c60c",
+      brightYellow: "#f9f1a5", brightBlue: "#3b78ff", brightMagenta: "#b4009e", brightCyan: "#61d6d6", brightWhite: "#f2f2f2"
+    }
+  });
+  var fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.open(document.getElementById("terminal"));
+  fit.fit();
+  window.addEventListener("resize", function () { fit.fit(); });
+
+  term.onData(function (data) { send({ type: "input", data: data }); });
+  term.onBinary(function (data) { send({ type: "input", data: data, binary: true }); });
+
+  function copySelection() {
+    var text = term.getSelection().replace(/\s+$/, "");
+    if (text) { send({ type: "copy", text: text }); }
+    return !!text;
+  }
+
+  // Ctrl+Shift+C / Ctrl+Shift+V always copy/paste; Ctrl+C copies only when text is selected (otherwise
+  // it is the guest's interrupt); Ctrl+V pastes. Ctrl+Plus/Minus/0 change the font size.
+  term.attachCustomKeyEventHandler(function (e) {
+    if (e.type !== "keydown" || !e.ctrlKey || e.altKey) { return true; }
+    var key = e.key.toLowerCase();
+    if (key === "c" && (e.shiftKey || term.hasSelection())) { copySelection(); term.clearSelection(); e.preventDefault(); return false; }
+    if (key === "v") { send({ type: "paste" }); e.preventDefault(); return false; }
+    if (key === "=" || key === "+") { setFont(term.options.fontSize + 1); e.preventDefault(); return false; }
+    if (key === "-") { setFont(term.options.fontSize - 1); e.preventDefault(); return false; }
+    if (key === "0") { setFont(14); e.preventDefault(); return false; }
+    return true;
+  });
+
+  // Right click as in the Windows console: copy the selection, or paste when nothing is selected.
+  document.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+    if (term.hasSelection()) { copySelection(); term.clearSelection(); } else { send({ type: "paste" }); }
+  });
+
+  function setFont(size) {
+    size = Math.max(8, Math.min(32, size));
+    term.options.fontSize = size;
+    fit.fit();
+    send({ type: "fontSize", size: size });
+  }
+
+  function decode(base64) {
+    var binary = atob(base64);
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) { bytes[i] = binary.charCodeAt(i); }
+    return bytes;
+  }
+
+  if (host) {
+    host.addEventListener("message", function (e) {
+      var m = e.data;
+      if (typeof m === "string") { term.write(decode(m)); return; }
+      if (m.type === "paste") { term.paste(m.text); }
+      else if (m.type === "clear") { term.clear(); }
+      else if (m.type === "font") { setFont(m.size); }
+      else if (m.type === "focus") { term.focus(); }
+    });
+  }
+
+  // For the host: the whole scrollback as text ("Copy all", and the smoke test).
+  window.qlAllText = function () {
+    var buffer = term.buffer.active, lines = [];
+    for (var i = 0; i < buffer.length; i++) {
+      var line = buffer.getLine(i);
+      if (!line) { continue; }
+      if (line.isWrapped && lines.length > 0) { lines[lines.length - 1] += line.translateToString(true); }
+      else { lines.push(line.translateToString(true)); }
+    }
+    while (lines.length > 0 && lines[lines.length - 1] === "") { lines.pop(); }
+    return lines.join("\n");
+  };
+  window.qlTerm = term;
+
+  term.focus();
+  send({ type: "ready", size: term.options.fontSize });
+})();
+</script>
+</body>
+</html>

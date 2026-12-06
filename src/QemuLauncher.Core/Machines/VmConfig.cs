@@ -32,6 +32,19 @@ public enum DisplayMode
     None,
 }
 
+/// <summary>Where the guest's serial console goes.</summary>
+public enum SerialConsoleMode
+{
+    /// <summary>QEMU's own handling: the first serial port in the QEMU window (or -serial in extra arguments).</summary>
+    QemuWindow,
+
+    /// <summary>
+    /// The program's console window: QEMU serves the serial port on a local TCP port and waits until the
+    /// program has connected, so no boot message is lost.
+    /// </summary>
+    Builtin,
+}
+
 public enum DiskFormat
 {
     Qcow2,
@@ -155,6 +168,11 @@ public sealed class VmConfig
     public List<PortForward> PortForwards { get; set; } = [];
 
     public DisplayMode Display { get; set; } = DisplayMode.Gtk;
+
+    public SerialConsoleMode SerialConsole { get; set; } = SerialConsoleMode.QemuWindow;
+
+    /// <summary>Which serial port (UART) is the console: 0 = the first -serial, 1 = the second (Zynq UART1)…</summary>
+    public int ConsoleSerialPort { get; set; }
 
     /// <summary>null: the architecture's default video device.</summary>
     public string? VideoDevice { get; set; }

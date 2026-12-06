@@ -39,7 +39,7 @@ public sealed class ZynqSdImageTests
         Assert.Equal("console=ttyPS0,115200 earlycon root=/dev/mmcblk0p2 rw rootwait", image.BootArguments);
         Assert.Equal(BootArgumentsSource.DeviceTree, image.BootArgumentsFrom);
         Assert.Equal(1, image.ConsoleUart);
-        Assert.Equal("-serial null -serial vc", image.SerialArguments);
+        Assert.Equal(1, image.ConsoleSerialPort);
         Assert.Equal(512, image.MemoryMb);
 
         Assert.Equal(128L << 20, image.SdCardSize);
@@ -70,7 +70,7 @@ public sealed class ZynqSdImageTests
         Assert.Equal("console=ttyPS0,115200 root=/dev/ram rw earlyprintk", image.BootArguments);
         Assert.Equal(BootArgumentsSource.UEnv, image.BootArgumentsFrom);
         Assert.Equal(0, image.ConsoleUart);
-        Assert.Equal(string.Empty, image.SerialArguments);
+        Assert.Equal(0, image.ConsoleSerialPort);
         Assert.Equal(1024, image.MemoryMb);
 
         Assert.Equal(16L << 20, image.SdCardSize);
@@ -133,13 +133,18 @@ public sealed class ZynqSdImageTests
             Assert.Equal(1, config.Cores);
             Assert.Equal(files.Kernel, config.KernelPath);
             Assert.Equal(image.BootArguments, config.KernelArguments);
-            Assert.Equal("-serial null -serial vc", config.ExtraArguments);
+            // No QEMU window: the console (UART1) is the program's console on a local TCP port.
+            Assert.Equal(string.Empty, config.ExtraArguments);
+            Assert.Equal(DisplayMode.None, config.Display);
+            Assert.Equal(SerialConsoleMode.Builtin, config.SerialConsole);
+            Assert.Equal(1, config.ConsoleSerialPort);
 
-            var command = Qemu.QemuCommandBuilder.Build(config, Zynq, null, folder);
+            var command = Qemu.QemuCommandBuilder.Build(config, Zynq, null, folder, consolePort: 4555);
             var line = command.ToCommandLine();
             Assert.Contains("-drive if=sd,id=disk0,format=qcow2", line);
             Assert.Contains("-dtb", line);
-            Assert.EndsWith("-serial null -serial vc", line);
+            Assert.Contains("-display none", line);
+            Assert.EndsWith("-serial null -serial tcp:127.0.0.1:4555,server=on,wait=on,nodelay=on", line);
         }
         finally
         {

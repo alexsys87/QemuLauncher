@@ -8,6 +8,8 @@
     <PackageVersion Include="WPF-UI" Version="4.3.0" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
+    <!-- The VM console window: xterm.js in the Edge WebView2 runtime (part of Windows 10/11). -->
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <!-- Tests -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />

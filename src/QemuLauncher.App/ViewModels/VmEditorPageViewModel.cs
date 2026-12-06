@@ -130,6 +130,13 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
     private string _videoDevice = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBuiltinConsole))]
+    private LocalizedOption<SerialConsoleMode> _selectedConsole;
+
+    [ObservableProperty]
+    private int _consoleSerialPort;
+
+    [ObservableProperty]
     private bool _usbTablet = true;
 
     [ObservableProperty]
@@ -182,6 +189,8 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         FirmwareOptions = Enum.GetValues<FirmwareMode>().Select(f => new LocalizedOption<FirmwareMode>(f, "Firmware_" + f)).ToList();
         NetworkOptions = Enum.GetValues<NetworkMode>().Select(n => new LocalizedOption<NetworkMode>(n, "Network_" + n)).ToList();
         DisplayOptions = Enum.GetValues<DisplayMode>().Select(d => new LocalizedOption<DisplayMode>(d, "Display_" + d)).ToList();
+        ConsoleOptions = Enum.GetValues<SerialConsoleMode>().Select(m => new LocalizedOption<SerialConsoleMode>(m, "SerialConsole_" + m)).ToList();
+        _selectedConsole = ConsoleOptions[0];
         _selectedFirmware = FirmwareOptions[0];
         _selectedNetwork = NetworkOptions[0];
         _selectedDisplay = DisplayOptions[0];
@@ -210,6 +219,13 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
     public IReadOnlyList<LocalizedOption<NetworkMode>> NetworkOptions { get; }
 
     public IReadOnlyList<LocalizedOption<DisplayMode>> DisplayOptions { get; }
+
+    public IReadOnlyList<LocalizedOption<SerialConsoleMode>> ConsoleOptions { get; }
+
+    /// <summary>Serial ports 0…3 (QEMU's serial0…serial3; on Zynq serial0 = UART0, serial1 = UART1).</summary>
+    public IReadOnlyList<int> ConsolePorts { get; } = [0, 1, 2, 3];
+
+    public bool IsBuiltinConsole => SelectedConsole.Value == SerialConsoleMode.Builtin;
 
     public IReadOnlyList<DiskFormat> DiskFormats { get; } = Enum.GetValues<DiskFormat>();
 
@@ -279,6 +295,8 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
             NetworkDevice = c.NetworkDevice ?? profile.NetworkDevice;
             PortForwards = string.Join(", ", c.PortForwards);
             SelectedDisplay = DisplayOptions.First(d => d.Value == c.Display);
+            SelectedConsole = ConsoleOptions.First(m => m.Value == c.SerialConsole);
+            ConsoleSerialPort = Math.Clamp(c.ConsoleSerialPort, 0, 3);
             VideoDevice = c.VideoDevice ?? profile.VideoDevice;
             UsbTablet = c.UsbTablet;
             RtcLocalTime = c.RtcLocalTime;
@@ -336,6 +354,8 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         }
 
         c.Display = SelectedDisplay.Value;
+        c.SerialConsole = SelectedConsole.Value;
+        c.ConsoleSerialPort = ConsoleSerialPort;
         c.VideoDevice = SameAs(VideoDevice, profile.VideoDevice);
         c.UsbTablet = UsbTablet;
         c.RtcLocalTime = RtcLocalTime;

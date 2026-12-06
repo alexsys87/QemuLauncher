@@ -69,6 +69,9 @@ public sealed partial class VmItemViewModel : LocalizedViewModel, IDisposable
 
     public bool IsPaused => State == VmState.Paused;
 
+    /// <summary>The VM runs with the built-in console: the "Console" button opens its window.</summary>
+    public bool HasConsole => Process?.Console is not null;
+
     public string StatusText => Loc.Get($"VmState_{State}");
 
     public VmProcess? Process { get; private set; }
@@ -80,6 +83,7 @@ public sealed partial class VmItemViewModel : LocalizedViewModel, IDisposable
         Process = process;
         LastError = null;
         State = VmState.Running;
+        OnPropertyChanged(nameof(HasConsole));
         process.Exited += OnProcessExited;
     }
 
@@ -107,6 +111,7 @@ public sealed partial class VmItemViewModel : LocalizedViewModel, IDisposable
 
             State = VmState.Stopped;
             Process = null;
+            OnPropertyChanged(nameof(HasConsole));
             process.Dispose();
 
             // QEMU prints the reason ("could not open disk image…") and exits with 1.

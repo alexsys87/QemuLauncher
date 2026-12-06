@@ -18,10 +18,16 @@
     <PackageReference Include="WPF-UI" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\QemuLauncher.Core\QemuLauncher.Core.csproj" />
+  </ItemGroup>
+
+  <!-- The console page and xterm.js (MIT, Console\xterm-LICENSE.txt), inlined into one page at run time. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Console\*.html;Console\*.js;Console\*.css;Console\*.txt" LogicalName="Console.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

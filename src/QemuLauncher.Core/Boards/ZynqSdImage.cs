@@ -137,15 +137,10 @@ public sealed partial class ZynqSdImage
     public long SdCardSize => (long)System.Numerics.BitOperations.RoundUpToPowerOf2((ulong)Math.Max(ImageSize, 512));
 
     /// <summary>
-    /// Extra QEMU arguments for the console: QEMU's first -serial is UART0, the second UART1. Most boards
-    /// (Zybo, ZedBoard, MicroZed…) have the console on UART1.
+    /// The serial port of the console: QEMU's first -serial is UART0, the second UART1. When the device tree
+    /// does not tell, UART1: most boards (Zybo, ZedBoard, MicroZed, Antminer S9…) have the console there.
     /// </summary>
-    public string SerialArguments => ConsoleUart switch
-    {
-        0 => string.Empty,
-        1 => "-serial null -serial vc",
-        _ => "-serial vc -serial vc",
-    };
+    public int ConsoleSerialPort => ConsoleUart ?? 1;
 
     /// <summary>
     /// MDIO address of the PHY that QEMU's Zynq GEM model emulates (hw/arm/xilinx_zynq.c sets
@@ -232,9 +227,11 @@ public sealed partial class ZynqSdImage
         config.InitrdPath = files.Ramdisk;
         config.KernelArguments = BootArguments;
         config.Network = NetworkMode.User;
-        config.Display = DisplayMode.Gtk;
+        // The board has no screen: the console is the program's own console window, no QEMU window.
+        config.Display = DisplayMode.None;
+        config.SerialConsole = SerialConsoleMode.Builtin;
+        config.ConsoleSerialPort = ConsoleSerialPort;
         config.UsbTablet = false;
-        config.ExtraArguments = SerialArguments;
         return config;
     }
 

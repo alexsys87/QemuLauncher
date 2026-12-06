@@ -132,6 +132,14 @@
                                         Visibility="{Binding IsStopped, Converter={StaticResource BoolToVisibility}}" />
                                     <ui:Button
                                         Margin="0,0,4,0"
+                                        Command="{Binding DataContext.OpenConsoleCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Content="{loc:Tr Vm_Console}"
+                                        Icon="{ui:SymbolIcon WindowConsole20}"
+                                        ToolTip="{loc:Tr Vm_ConsoleHint}"
+                                        Visibility="{Binding HasConsole, Converter={StaticResource BoolToVisibility}}" />
+                                    <ui:Button
+                                        Margin="0,0,4,0"
                                         Command="{Binding DataContext.ShutdownCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                                         CommandParameter="{Binding}"
                                         Content="{loc:Tr Vm_Shutdown}"

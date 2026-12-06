@@ -18,6 +18,7 @@ public sealed class SerialConsole : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Action<byte[]>> _listeners = [];
     private readonly FileStream? _log;
+    private readonly SemaphoreSlim _writing = new(1, 1);
     private byte[] _history = new byte[64 * 1024];
     private int _historyLength;
     private TcpClient? _client;
@@ -158,14 +159,28 @@ public sealed class SerialConsole : IDisposable
             return false;
         }
 
+        // The console window and any number of Telnet clients type at the same time: one write at a time.
+        try
+        {
+            await _writing.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            return false;
+        }
+
         try
         {
             await stream.WriteAsync(data, cancellationToken).ConfigureAwait(false);
             return true;
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException or OperationCanceledException)
         {
             return false;
+        }
+        finally
+        {
+            _writing.Release();
         }
     }
 

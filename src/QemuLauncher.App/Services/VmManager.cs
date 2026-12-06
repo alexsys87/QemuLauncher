@@ -144,7 +144,14 @@ public sealed class VmManager : IDisposable
             return Loc.Format("Problem_UnknownArchitecture", item.Vm.Config.ArchitectureId);
         }
 
-        var port = VmProcess.GetFreePort();
+        int telnetPort = item.Vm.Config.SerialConsole == SerialConsoleMode.Builtin ? item.Vm.Config.ConsoleTelnetPort : 0;
+        int port;
+        do
+        {
+            port = VmProcess.GetFreePort();
+        }
+        while (port == telnetPort);
+
         int? consolePort = null;
         if (item.Vm.Config.SerialConsole == SerialConsoleMode.Builtin)
         {
@@ -152,7 +159,7 @@ public sealed class VmManager : IDisposable
             {
                 consolePort = VmProcess.GetFreePort();
             }
-            while (consolePort == port);
+            while (consolePort == port || consolePort == telnetPort);
         }
 
         var command = BuildCommand(item.Vm, port, consolePort)!;
@@ -169,8 +176,21 @@ public sealed class VmManager : IDisposable
         try
         {
             var process = VmProcess.Start(command, port, Path.Combine(item.Vm.Folder, "qemu.log"), consolePort, Path.Combine(item.Vm.Folder, "console.log"));
+            string? warning = null;
+            if (process.Console is not null && telnetPort > 0)
+            {
+                try
+                {
+                    process.OpenTelnet(telnetPort);
+                }
+                catch (System.Net.Sockets.SocketException)
+                {
+                    warning = Loc.Format("Vm_TelnetPortTaken", telnetPort);
+                }
+            }
+
             item.Attach(process);
-            if (process.Console is not null && !App.IsSmokeTest)
+            if (process.Console is not null && item.Vm.Config.OpenConsoleWindow && !App.IsSmokeTest)
             {
                 _consoles.Open(item);
             }
@@ -183,7 +203,7 @@ public sealed class VmManager : IDisposable
             {
             }
 
-            return null;
+            return warning;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {

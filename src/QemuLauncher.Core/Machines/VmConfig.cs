@@ -174,6 +174,15 @@ public sealed class VmConfig
     /// <summary>Which serial port (UART) is the console: 0 = the first -serial, 1 = the second (Zynq UART1)…</summary>
     public int ConsoleSerialPort { get; set; }
 
+    /// <summary>
+    /// Built-in console: also share it over Telnet on 127.0.0.1 at this port (for SmarTTY, PuTTY or
+    /// telnet); 0 = no Telnet.
+    /// </summary>
+    public int ConsoleTelnetPort { get; set; }
+
+    /// <summary>Built-in console: open the console window when the VM starts (off when a terminal is used).</summary>
+    public bool OpenConsoleWindow { get; set; } = true;
+
     /// <summary>null: the architecture's default video device.</summary>
     public string? VideoDevice { get; set; }
 

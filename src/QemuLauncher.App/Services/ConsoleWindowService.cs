@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using QemuLauncher.App.Localization;
 using QemuLauncher.App.ViewModels;
 using QemuLauncher.App.Views;
 using QemuLauncher.Core.Machines;
@@ -43,7 +44,13 @@ public sealed class ConsoleWindowService
             open.Close();
         }
 
-        var window = new ConsoleWindow(item.Name, PortName(item.Vm.Config), console, Path.Combine(item.Vm.Folder, "console.log"));
+        var port = PortName(item.Vm.Config);
+        if (item.Process.Telnet is { } telnet)
+        {
+            port += ", " + Loc.Format("Vm_TelnetAddress", telnet.Address);
+        }
+
+        var window = new ConsoleWindow(item.Name, port, console, Path.Combine(item.Vm.Folder, "console.log"));
         _windows[item.Id] = window;
         window.Closed += (_, _) =>
         {

@@ -253,6 +253,22 @@
                         </Grid>
                         <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_ConsolePortHint}" />
                     </Grid>
+                    <Grid Margin="0,0,0,8" Visibility="{Binding IsBuiltinConsole, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_TelnetPort}" />
+                        <Grid Grid.Column="1">
+                            <ui:TextBox HorizontalAlignment="Left" MinWidth="200" PlaceholderText="{loc:Tr Editor_TelnetPortPlaceholder}" Text="{Binding ConsoleTelnetPort, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_TelnetPortHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8" Visibility="{Binding IsBuiltinConsole, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_OpenConsoleWindow}" />
+                        <Grid Grid.Column="1">
+                            <ui:ToggleSwitch IsChecked="{Binding OpenConsoleWindow}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_OpenConsoleWindowHint}" />
+                    </Grid>
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Video}" />

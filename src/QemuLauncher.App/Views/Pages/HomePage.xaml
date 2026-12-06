@@ -109,6 +109,18 @@
                                         </TextBlock.Style>
                                     </TextBlock>
                                     <TextBox
+                                        Margin="0,4,0,0"
+                                        Padding="0"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        FontFamily="Consolas"
+                                        FontSize="12"
+                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                        IsReadOnly="True"
+                                        Text="{Binding TelnetText, Mode=OneWay}"
+                                        ToolTip="{loc:Tr Vm_TelnetHint}"
+                                        Visibility="{Binding TelnetText, Converter={StaticResource NullToVisibility}}" />
+                                    <TextBox
                                         Margin="0,6,0,0"
                                         Padding="0"
                                         Background="Transparent"

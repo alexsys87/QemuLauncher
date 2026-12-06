@@ -72,6 +72,9 @@ public sealed partial class VmItemViewModel : LocalizedViewModel, IDisposable
     /// <summary>The VM runs with the built-in console: the "Console" button opens its window.</summary>
     public bool HasConsole => Process?.Console is not null;
 
+    /// <summary>"Telnet: 127.0.0.1:port" while the console is shared over Telnet, else null.</summary>
+    public string? TelnetText => Process?.Telnet is { } telnet ? Loc.Format("Vm_TelnetAddress", telnet.Address) : null;
+
     public string StatusText => Loc.Get($"VmState_{State}");
 
     public VmProcess? Process { get; private set; }
@@ -84,6 +87,7 @@ public sealed partial class VmItemViewModel : LocalizedViewModel, IDisposable
         LastError = null;
         State = VmState.Running;
         OnPropertyChanged(nameof(HasConsole));
+        OnPropertyChanged(nameof(TelnetText));
         process.Exited += OnProcessExited;
     }
 
@@ -112,6 +116,7 @@ public sealed partial class VmItemViewModel : LocalizedViewModel, IDisposable
             State = VmState.Stopped;
             Process = null;
             OnPropertyChanged(nameof(HasConsole));
+            OnPropertyChanged(nameof(TelnetText));
             process.Dispose();
 
             // QEMU prints the reason ("could not open disk image…") and exits with 1.

@@ -136,6 +136,13 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
     [ObservableProperty]
     private int _consoleSerialPort;
 
+    /// <summary>Telnet port of the console as typed; empty = no Telnet.</summary>
+    [ObservableProperty]
+    private string _consoleTelnetPort = string.Empty;
+
+    [ObservableProperty]
+    private bool _openConsoleWindow = true;
+
     [ObservableProperty]
     private bool _usbTablet = true;
 
@@ -297,6 +304,8 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
             SelectedDisplay = DisplayOptions.First(d => d.Value == c.Display);
             SelectedConsole = ConsoleOptions.First(m => m.Value == c.SerialConsole);
             ConsoleSerialPort = Math.Clamp(c.ConsoleSerialPort, 0, 3);
+            ConsoleTelnetPort = c.ConsoleTelnetPort > 0 ? c.ConsoleTelnetPort.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+            OpenConsoleWindow = c.OpenConsoleWindow;
             VideoDevice = c.VideoDevice ?? profile.VideoDevice;
             UsbTablet = c.UsbTablet;
             RtcLocalTime = c.RtcLocalTime;
@@ -356,6 +365,19 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         c.Display = SelectedDisplay.Value;
         c.SerialConsole = SelectedConsole.Value;
         c.ConsoleSerialPort = ConsoleSerialPort;
+        c.OpenConsoleWindow = OpenConsoleWindow;
+        if (string.IsNullOrWhiteSpace(ConsoleTelnetPort))
+        {
+            c.ConsoleTelnetPort = 0;
+        }
+        else if (int.TryParse(ConsoleTelnetPort.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int telnet) && telnet is > 0 and <= 65535)
+        {
+            c.ConsoleTelnetPort = telnet;
+        }
+        else
+        {
+            error = Loc.Format("Editor_BadTelnetPort", ConsoleTelnetPort.Trim());
+        }
         c.VideoDevice = SameAs(VideoDevice, profile.VideoDevice);
         c.UsbTablet = UsbTablet;
         c.RtcLocalTime = RtcLocalTime;

@@ -64,6 +64,34 @@ public static class SmokeTest
             }
 
             step("console input reached the guest");
+
+            // The same console over Telnet (SmarTTY): the history, then typing with Telnet's CR LF.
+            using var telnet = new Core.Qemu.TelnetConsoleServer(console);
+            using var terminal = new TcpClient();
+            await terminal.ConnectAsync(IPAddress.Loopback, telnet.Port, cts.Token);
+            var terminalStream = terminal.GetStream();
+            var received = new List<byte>();
+            var buffer = new byte[4096];
+            while (!Encoding.UTF8.GetString([.. received]).Contains("login: ", StringComparison.Ordinal))
+            {
+                int read = await terminalStream.ReadAsync(buffer, cts.Token);
+                if (read == 0)
+                {
+                    throw new InvalidOperationException("Telnet: the connection closed");
+                }
+
+                received.AddRange(buffer.AsSpan(0, read).ToArray());
+            }
+
+            await terminalStream.WriteAsync("ls\r\n"u8.ToArray(), cts.Token);
+            var command = new byte[3];
+            await stream.ReadExactlyAsync(command, cts.Token);
+            if (Encoding.ASCII.GetString(command) != "ls\r")
+            {
+                throw new InvalidOperationException("Telnet input: " + Encoding.ASCII.GetString(command));
+            }
+
+            step($"telnet {telnet.Address}: history ({received.Count} bytes) and input work");
         }
         finally
         {

@@ -62,6 +62,8 @@ Close QemuLauncher and unpack the archive over the current copy.</value></data>
   <data name="Home_Create" xml:space="preserve"><value>New VM</value></data>
   <data name="Home_AddExisting" xml:space="preserve"><value>Add existing</value></data>
   <data name="Home_Refresh" xml:space="preserve"><value>Reload the list</value></data>
+  <data name="Home_RunSdImage" xml:space="preserve"><value>Run SD card image</value></data>
+  <data name="Home_RunSdImageHint" xml:space="preserve"><value>A Zynq-7000 (Zynq-7010/7020) card image (.img): the kernel, device tree and boot arguments are taken from its boot partition, a VM is created and started. You can also drop the file onto this page.</value></data>
   <data name="Home_NoQemuTitle" xml:space="preserve"><value>QEMU is not installed</value></data>
   <data name="Home_NoQemuText" xml:space="preserve"><value>Download QEMU for Windows or choose the folder where it is installed.</value></data>
   <data name="Home_OpenQemuPage" xml:space="preserve"><value>Get QEMU</value></data>
@@ -182,6 +184,34 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Filter_All" xml:space="preserve"><value>All files|*.*</value></data>
   <data name="Filter_Dtb" xml:space="preserve"><value>Device trees|*.dtb|All files|*.*</value></data>
   <data name="Filter_Firmware" xml:space="preserve"><value>Firmware|*.fd;*.bin;*.rom|All files|*.*</value></data>
+  <data name="Filter_SdImages" xml:space="preserve"><value>SD card images|*.img;*.wic;*.raw;*.sdcard|All files|*.*</value></data>
+  <data name="Sd_NeedQemuArm" xml:space="preserve"><value>{1} needs {0} and qemu-img. Install QEMU on the QEMU page (Architecture: {1}).</value></data>
+  <data name="Sd_Reading" xml:space="preserve"><value>Reading {0}…</value></data>
+  <data name="Sd_Error_NoPartitions" xml:space="preserve"><value>{0} is not a disk image: it has no partition table and no FAT file system.{1}</value></data>
+  <data name="Sd_Error_NoBootPartition" xml:space="preserve"><value>{0} has no FAT boot partition.{1}</value></data>
+  <data name="Sd_Error_NoKernel" xml:space="preserve"><value>The boot partition of {0} has no kernel: zImage, uImage, Image or image.ub.{1}</value></data>
+  <data name="Sd_Error_NoDeviceTree" xml:space="preserve"><value>The boot partition of {0} has no device tree (.dtb, or image.ub with one); Zynq Linux cannot start without it.{1}</value></data>
+  <data name="Sd_Error_UnsupportedCompression" xml:space="preserve"><value>The FIT image in {0} is compressed with {1}; only uncompressed and gzip images are supported.</value></data>
+  <data name="Sd_Error_NotZynq7000" xml:space="preserve"><value>{0} is for Zynq UltraScale+ (64-bit ARM), not for Zynq-7000.{1}</value></data>
+  <data name="Sd_OverlayFailed" xml:space="preserve"><value>qemu-img could not create the VM's SD card: {0}</value></data>
+  <data name="Sd_Failed" xml:space="preserve"><value>Could not read the image: {0}</value></data>
+  <data name="Sd_Started" xml:space="preserve"><value>"{0}" is created and started: kernel from {1}, device tree from {2}, console on {3}.</value></data>
+  <data name="Sd_ConsoleBoth" xml:space="preserve"><value>UART0 and UART1 (View menu of the QEMU window)</value></data>
+  <data name="Sd_Note_BootBinIgnored" xml:space="preserve"><value>BOOT.BIN is not used: QEMU has no BootROM, so Linux is started directly.</value></data>
+  <data name="Sd_Note_ProgrammableLogic" xml:space="preserve"><value>FPGA (PL) devices of the device tree are not emulated.</value></data>
+  <data name="Sd_Note_ConsoleUnknown" xml:space="preserve"><value>The console UART is not known: both UARTs are in the View menu of the QEMU window.</value></data>
+  <data name="Sd_Note_CardEnlarged" xml:space="preserve"><value>QEMU needs an SD card whose size is a power of two, so the VM's card is larger than the image; the extra space is empty.</value></data>
+  <data name="Sd_Note_NotZynqDeviceTree" xml:space="preserve"><value>The device tree does not look like Zynq-7000; the VM may not start.</value></data>
+  <data name="Sd_NotesImage" xml:space="preserve"><value>Image: {0} (it is not changed: the VM writes to sdcard.qcow2)</value></data>
+  <data name="Sd_NotesKernel" xml:space="preserve"><value>Kernel: {0}</value></data>
+  <data name="Sd_NotesDeviceTree" xml:space="preserve"><value>Device tree: {0}</value></data>
+  <data name="Sd_NotesRamdisk" xml:space="preserve"><value>Ramdisk: {0}</value></data>
+  <data name="Sd_NotesBootArgs" xml:space="preserve"><value>Kernel arguments: {0}</value></data>
+  <data name="Sd_NotesConsole" xml:space="preserve"><value>Console: {0}</value></data>
+  <data name="Sd_BootArgs_BootScript" xml:space="preserve"><value>from boot.scr</value></data>
+  <data name="Sd_BootArgs_UEnv" xml:space="preserve"><value>from uEnv.txt</value></data>
+  <data name="Sd_BootArgs_DeviceTree" xml:space="preserve"><value>from the device tree (/chosen)</value></data>
+  <data name="Sd_BootArgs_Default" xml:space="preserve"><value>default</value></data>
   <data name="Arch_Header" xml:space="preserve"><value>Architectures</value></data>
   <data name="Arch_Intro" xml:space="preserve"><value>What each emulated architecture runs and its defaults for new VMs. Built-in: x86-64, ARM 64-bit, ARM 32-bit. Add any other qemu-system-* (RISC-V, PowerPC, …) or adjust a built-in one; a green dot means the installed QEMU has it.</value></data>
   <data name="Arch_AddFrom" xml:space="preserve"><value>Add based on</value></data>

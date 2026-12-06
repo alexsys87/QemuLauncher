@@ -7,7 +7,13 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     ScrollViewer.CanContentScroll="False">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <!-- An SD card image dropped onto the page is started like "Run SD card image". -->
+    <ScrollViewer
+        AllowDrop="True"
+        Background="Transparent"
+        DragOver="OnDragOver"
+        Drop="OnDrop"
+        VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,16,32,32" MaxWidth="1000">
             <Grid Margin="0,0,0,16">
                 <Grid.ColumnDefinitions>
@@ -22,6 +28,12 @@
                         Command="{Binding CreateCommand}"
                         Content="{loc:Tr Home_Create}"
                         Icon="{ui:SymbolIcon Add24}" />
+                    <ui:Button
+                        Margin="0,0,8,0"
+                        Command="{Binding RunSdImageCommand}"
+                        Content="{loc:Tr Home_RunSdImage}"
+                        Icon="{ui:SymbolIcon Play24}"
+                        ToolTip="{loc:Tr Home_RunSdImageHint}" />
                     <ui:Button
                         Margin="0,0,8,0"
                         Command="{Binding AddExistingCommand}"
@@ -53,6 +65,10 @@
                 Message="{Binding Message}"
                 Severity="Informational"
                 Visibility="{Binding Message, Converter={StaticResource NullToVisibility}}" />
+            <ProgressBar
+                Margin="0,0,0,12"
+                IsIndeterminate="True"
+                Visibility="{Binding IsImporting, Converter={StaticResource BoolToVisibility}}" />
 
             <ui:Card Margin="0,0,0,12" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>

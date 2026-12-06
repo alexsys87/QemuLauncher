@@ -47,7 +47,13 @@ public static class SmokeTest
                 text = await window.AllTextAsync();
             }
 
-            step("console output: " + text.Replace("\n", " | ", StringComparison.Ordinal));
+            // The runner has the WebView2 runtime: the real terminal must be used, not the text fallback.
+            if (!window.UsesTerminal)
+            {
+                throw new InvalidOperationException("The console window shows the plain text fallback instead of the terminal: " + window.FallbackNote.Text);
+            }
+
+            step("console output (xterm.js in WebView2): " + text.Replace("\n", " | ", StringComparison.Ordinal));
             await stream.WriteAsync("login: "u8.ToArray(), cts.Token);
             await window.TypeAsync("root\r");
             var typed = new byte[5];

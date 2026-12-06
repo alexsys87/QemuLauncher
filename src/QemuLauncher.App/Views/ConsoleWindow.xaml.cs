@@ -61,6 +61,12 @@ public sealed partial class ConsoleWindow : FluentWindow
 
     public SerialConsole Console => _console;
 
+    /// <summary>The xterm.js terminal is loaded (false: still loading, or the plain text fallback).</summary>
+    public bool UsesTerminal => _pageReady && !_fallback;
+
+    /// <summary>The plain text console is shown because WebView2 could not start.</summary>
+    public bool UsesFallback => _fallback;
+
     /// <summary>The whole terminal text (smoke test); null until the page is ready.</summary>
     public async Task<string?> AllTextAsync()
     {

@@ -45,14 +45,14 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         Qemu.Catalog.Changed += (_, _) => OnPropertyChanged(nameof(CanRunZynqImages));
     }
 
-    private ArchitectureProfile ZynqProfile =>
-        _manager.Qemu.Catalog.Find("armhf-zynq") ?? ArchitectureCatalog.BuiltIn.First(p => p.Id == "armhf-zynq");
+    /// <summary>The Zynq-7000 architecture; null when the user deleted it on the Architectures page.</summary>
+    private ArchitectureProfile? ZynqProfile => _manager.Qemu.Catalog.Find("armhf-zynq");
 
     /// <summary>
     /// The "Run Zynq-7000 image" button (and dropping an image) is offered only when the installed QEMU can
     /// run the Zynq-7000 board, so it does not suggest that any board's card image can be started.
     /// </summary>
-    public bool CanRunZynqImages => Qemu.Installation is { ImageTool: not null } qemu && qemu.Supports(ZynqProfile);
+    public bool CanRunZynqImages => Qemu.Installation is { ImageTool: not null } qemu && ZynqProfile is { } zynq && qemu.Supports(zynq);
 
     public QemuService Qemu { get; }
 
@@ -225,7 +225,12 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
             return;
         }
 
-        var profile = ZynqProfile;
+        if (ZynqProfile is not { } profile)
+        {
+            Message = Loc.Get("Sd_NoZynqArchitecture");
+            return;
+        }
+
         if (_manager.Qemu.Installation is not { } qemu || !qemu.Supports(profile) || qemu.ImageTool is null)
         {
             Message = Loc.Format("Sd_NeedQemuArm", profile.ExecutableFileName, profile.DisplayName);

@@ -186,6 +186,7 @@
   <data name="Filter_Dtb" xml:space="preserve"><value>Деревья устройств|*.dtb|Все файлы|*.*</value></data>
   <data name="Filter_Firmware" xml:space="preserve"><value>Прошивки|*.fd;*.bin;*.rom|Все файлы|*.*</value></data>
   <data name="Filter_SdImages" xml:space="preserve"><value>Образы SD-карт Zynq-7000|*.img;*.wic;*.raw;*.sdcard|Все файлы|*.*</value></data>
+  <data name="Sd_NoZynqArchitecture" xml:space="preserve"><value>Архитектура Zynq-7000 удалена. Верните её на странице «Архитектуры» (шаблон «ARM 32-bit armhf (Zynq-7010)»).</value></data>
   <data name="Sd_NeedQemuArm" xml:space="preserve"><value>Для «{1}» нужны {0} и qemu-img. Установите QEMU на странице «QEMU» (Архитектура: {1}).</value></data>
   <data name="Sd_Reading" xml:space="preserve"><value>Чтение {0}…</value></data>
   <data name="Sd_Error_NoPartitions" xml:space="preserve"><value>{0} — не образ диска: в нём нет ни таблицы разделов, ни файловой системы FAT.{1}</value></data>
@@ -257,10 +258,14 @@
   <data name="Arch_BadId" xml:space="preserve"><value>Идентификатор должен начинаться с буквы и содержать только буквы, цифры, - и _.</value></data>
   <data name="Arch_NoExecutable" xml:space="preserve"><value>Укажите программу.</value></data>
   <data name="Arch_IdExists" xml:space="preserve"><value>Идентификатор «{0}» уже занят.</value></data>
-  <data name="Arch_DeleteOrReset" xml:space="preserve"><value>Удалить / сбросить</value></data>
+  <data name="Arch_DeleteSelected" xml:space="preserve"><value>Удалить архитектуру</value></data>
+  <data name="Arch_DeleteHint" xml:space="preserve"><value>Удаляет выбранную архитектуру, в том числе встроенную. Встроенную можно вернуть кнопкой «Добавить» с её шаблоном.</value></data>
+  <data name="Arch_ResetButton" xml:space="preserve"><value>Вернуть встроенные настройки</value></data>
   <data name="Arch_DeleteTitle" xml:space="preserve"><value>Удалить архитектуру?</value></data>
   <data name="Arch_DeleteMessage" xml:space="preserve"><value>«{0}» будет удалена. Машины с ней останутся, но не запустятся, пока её не добавят снова.</value></data>
   <data name="Arch_Delete" xml:space="preserve"><value>Удалить</value></data>
+  <data name="Arch_DeleteBuiltInMessage" xml:space="preserve"><value>Встроенная архитектура «{0}» будет убрана из списка. Чтобы вернуть её, выберите шаблон «{1}» и нажмите «Добавить». Машины с ней останутся, но не запустятся, пока её не вернут.</value></data>
+  <data name="Arch_Deleted" xml:space="preserve"><value>«{0}» удалена.</value></data>
   <data name="Arch_ResetTitle" xml:space="preserve"><value>Вернуть встроенные настройки?</value></data>
   <data name="Arch_ResetMessage" xml:space="preserve"><value>Ваши изменения «{0}» будут отменены.</value></data>
   <data name="Arch_Reset" xml:space="preserve"><value>Сбросить</value></data>

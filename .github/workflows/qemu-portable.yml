@@ -100,7 +100,21 @@ jobs:
           zipname="qemu-$version-${{ matrix.host }}-portable.zip"
           (cd out && zip -qr9 "../$zipname" "qemu-$version")
           sha256sum "$zipname" | sed 's/ \*/  /' > "$zipname.sha256"
-          ls -la "$zipname"* ; du -sh out
+
+          # Light zip: only 32-bit ARM (qemu-system-arm: virt, Zynq-7000 "xilinx-zynq-a9", ...) and qemu-img.
+          lite="$PWD/lite/qemu-$version-arm32"
+          mkdir -p "$lite/bin"
+          cp "$out/bin/qemu-system-arm.exe" "$out/bin/qemu-img.exe" "$lite/bin/"
+          cp "$out"/bin/*.dll "$lite/bin/"
+          cp -r "$out/share" "$lite/"
+          if [ -d "$out/lib" ]; then cp -r "$out/lib" "$lite/"; fi
+          find "$lite/share/qemu" -name 'edk2-*' ! -name 'edk2-arm-*' -delete   # firmware of other architectures
+          cp "$out"/*.txt "$out"/COPYING* "$lite/" 2>/dev/null || true
+          echo "QEMU $full for Windows (${{ matrix.host }}): only qemu-system-arm (32-bit ARM, Zynq-7010 = xilinx-zynq-a9) and qemu-img. Made by ${{ github.server_url }}/${{ github.repository }}." > "$lite/README.txt"
+          litezip="qemu-$version-${{ matrix.host }}-arm32-portable.zip"
+          (cd lite && zip -qr9 "../$litezip" "qemu-$version-arm32")
+          sha256sum "$litezip" | sed 's/ \*/  /' > "$litezip.sha256"
+          ls -la "$zipname"* "$litezip"* ; du -sh out lite
 
       # Outside MSYS2 (plain PowerShell, no MSYS2 on PATH): proves the zip has every DLL it needs.
       - name: Test the zip on a clean PATH
@@ -110,7 +124,7 @@ jobs:
           # A missing DLL must fail the step, not open a "System Error" dialog that waits forever.
           Add-Type -Namespace Native -Name Kernel32 -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
           [Native.Kernel32]::SetErrorMode(0x8003) | Out-Null
-          $zip = Get-ChildItem *-portable.zip | Select-Object -First 1
+          $zip = Get-ChildItem *-portable.zip | Where-Object Name -notlike '*-arm32-*' | Select-Object -First 1
           Expand-Archive $zip.FullName -DestinationPath test
           $bin = (Get-ChildItem test -Directory | Select-Object -First 1).FullName + '\bin'
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
@@ -134,6 +148,27 @@ jobs:
           if ($p.HasExited) { Get-Content err.log; throw "qemu-system-aarch64 exited with $($p.ExitCode)" }
           Stop-Process $p -Force
           Write-Host "Serial output (first lines):"; Get-Content serial.log -TotalCount 20 -ErrorAction SilentlyContinue
+
+      # The light 32-bit ARM zip on a clean PATH: Zynq-7000 board (Zynq-7010 class), as QemuLauncher starts it.
+      - name: Test the ARM 32-bit zip (Zynq)
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          Add-Type -Namespace Native2 -Name Kernel32 -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          [Native2.Kernel32]::SetErrorMode(0x8003) | Out-Null
+          $zip = Get-ChildItem *-arm32-portable.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath lite-test
+          $bin = (Get-ChildItem lite-test -Directory | Select-Object -First 1).FullName + '\bin'
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & "$bin\qemu-system-arm.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'qemu-system-arm --version failed' }
+          $machines = & "$bin\qemu-system-arm.exe" -machine help
+          if (-not ($machines -match 'xilinx-zynq-a9')) { throw 'xilinx-zynq-a9 is missing' }
+          $qemuArgs = @('-machine', 'xilinx-zynq-a9', '-cpu', 'cortex-a9', '-m', '512M', '-display', 'none', '-serial', 'file:zynq.log')
+          $p = Start-Process "$bin\qemu-system-arm.exe" -ArgumentList $qemuArgs -PassThru -RedirectStandardError zynq-err.log
+          Start-Sleep 10
+          if ($p.HasExited) { Get-Content zynq-err.log; throw "Zynq machine exited with $($p.ExitCode)" }
+          Stop-Process $p -Force
 
       - uses: actions/upload-artifact@v6
         with:
@@ -194,6 +229,19 @@ jobs:
           Compress-Archive -Path $dir -DestinationPath $zip -CompressionLevel Optimal
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           "$hash  $zip" | Set-Content "$zip.sha256" -Encoding ascii
+
+          # Light zip: only 32-bit ARM (Zynq-7010 = xilinx-zynq-a9) and qemu-img.
+          $lite = "lite/qemu-$version-arm32"
+          New-Item -ItemType Directory -Force $lite | Out-Null
+          Get-ChildItem $dir | Where-Object { $_.Name -notlike 'qemu-system-*' -and $_.Name -notlike 'qemu-*.exe' -and $_.Name -notlike 'qemu-ga*' } | Copy-Item -Destination $lite -Recurse
+          Copy-Item "$dir/qemu-system-arm.exe", "$dir/qemu-img.exe" $lite
+          Get-ChildItem "$lite/share" -Filter 'edk2-*' -Recurse -ErrorAction SilentlyContinue | Where-Object Name -notlike 'edk2-arm-*' | Remove-Item -Force
+          "QEMU $version for Windows (win32): only qemu-system-arm (32-bit ARM, Zynq-7010 = xilinx-zynq-a9) and qemu-img." | Set-Content "$lite/README.txt"
+          & "$PWD\$lite\qemu-system-arm.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'light qemu-system-arm failed' }
+          $litezip = "qemu-$version-win32-arm32-portable.zip"
+          Compress-Archive -Path $lite -DestinationPath $litezip -CompressionLevel Optimal
+          "$((Get-FileHash $litezip -Algorithm SHA256).Hash.ToLower())  $litezip" | Set-Content "$litezip.sha256" -Encoding ascii
           Get-ChildItem *-portable.zip*
 
       - uses: actions/upload-artifact@v6

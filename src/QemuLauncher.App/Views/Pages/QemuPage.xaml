@@ -91,6 +91,14 @@
                             <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Repository}" />
                             <TextBox Grid.Column="1" Text="{Binding PortableRepository, UpdateSourceTrigger=LostFocus}" />
                         </Grid>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Flavor}" />
+                            <ComboBox Grid.Column="1" DisplayMemberPath="Text" ItemsSource="{Binding Flavors}" SelectedItem="{Binding SelectedFlavor}" />
+                        </Grid>
                     </StackPanel>
 
                     <TextBlock Margin="0,4,0,8" FontWeight="SemiBold" Text="{Binding FoundText}" TextWrapping="Wrap" Visibility="{Binding FoundText, Converter={StaticResource NullToVisibility}}" />

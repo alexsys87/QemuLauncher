@@ -70,6 +70,12 @@ public sealed class QemuDownloadsTests
         var x86 = QemuDownloader.ParseGitHubPortableRelease(
             """{ "assets": [ { "name": "qemu-10.1.2-win32-portable.zip", "size": 5, "browser_download_url": "https://example.test/x86.zip" } ] }""", QemuHost.X86)!;
         Assert.Equal("10.1.2", x86.Version);
+        const string both = """{ "assets": [ { "name": "qemu-11.1.4-win64-portable.zip", "size": 9, "browser_download_url": "https://e.test/full.zip" }, { "name": "qemu-11.1.4-win64-arm32-portable.zip", "size": 1, "browser_download_url": "https://e.test/lite.zip" } ] }""";
+        Assert.Equal("full.zip", QemuDownloader.ParseGitHubPortableRelease(both, QemuHost.X64)!.DownloadUrl.Segments[^1]);
+        var lite = QemuDownloader.ParseGitHubPortableRelease(both, QemuHost.X64, QemuFlavor.Arm32)!;
+        Assert.Equal("lite.zip", lite.DownloadUrl.Segments[^1]);
+        Assert.Equal("11.1.4-arm32", lite.FolderName);
+        Assert.Null(QemuDownloader.ParseGitHubPortableRelease(both, QemuHost.Arm64, QemuFlavor.Arm32));
         Assert.Equal("https://qemu.weilnetz.de/w32/", QemuDownloader.WeilnetzIndex(QemuHost.X86).ToString());
         Assert.Equal("qemu-w32-setup-20240101.exe", QemuDownloader.ParseWeilnetzIndex("<a href=\"qemu-w32-setup-20240101.exe\">x</a>").Single().FileName);
     }

@@ -26,6 +26,9 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     private LocalizedOption<QemuHost> _selectedHost;
 
     [ObservableProperty]
+    private LocalizedOption<QemuFlavor> _selectedFlavor;
+
+    [ObservableProperty]
     private string _portableRepository;
 
     [ObservableProperty]
@@ -70,6 +73,12 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
             new LocalizedOption<QemuHost>(QemuHost.Arm64, "Qemu_HostArm64"),
             new LocalizedOption<QemuHost>(QemuHost.X86, "Qemu_HostX86"),
         ];
+        Flavors =
+        [
+            new LocalizedOption<QemuFlavor>(QemuFlavor.Full, "Qemu_FlavorFull"),
+            new LocalizedOption<QemuFlavor>(QemuFlavor.Arm32, "Qemu_FlavorArm32"),
+        ];
+        _selectedFlavor = Flavors.First(f => f.Value == settings.Settings.QemuFlavor);
         var host = settings.Settings.QemuHost ?? QemuService.DefaultHost;
         _selectedHost = Hosts.First(h => h.Value == host);
         _selectedSource = Sources.First(s => s.Value == settings.Settings.QemuSource);
@@ -83,6 +92,8 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     public IReadOnlyList<LocalizedOption<QemuSource>> Sources { get; }
 
     public IReadOnlyList<LocalizedOption<QemuHost>> Hosts { get; }
+
+    public IReadOnlyList<LocalizedOption<QemuFlavor>> Flavors { get; }
 
     public bool IsWeilnetz => SelectedSource.Value == QemuSource.Weilnetz;
 
@@ -114,6 +125,14 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     partial void OnSelectedHostChanged(LocalizedOption<QemuHost> value)
     {
         _settings.Settings.QemuHost = value.Value;
+        _settings.Save();
+        Found = null;
+        Status = null;
+    }
+
+    partial void OnSelectedFlavorChanged(LocalizedOption<QemuFlavor> value)
+    {
+        _settings.Settings.QemuFlavor = value.Value;
         _settings.Save();
         Found = null;
         Status = null;
@@ -240,7 +259,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
             else
             {
                 SetStatus(Loc.Get("Qemu_Extracting"), error: false);
-                target = Path.Combine(QemuService.ManagedFolder, package.Version);
+                target = Path.Combine(QemuService.ManagedFolder, package.FolderName);
                 await Task.Run(() => QemuDownloader.ExtractPortable(file, target), _cts.Token);
             }
 
@@ -300,7 +319,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
             throw new ArgumentException(Loc.Get("Qemu_BadRepository"));
         }
 
-        return await _downloader.FindGitHubPortableAsync(parts[0], parts[1], SelectedHost.Value);
+        return await _downloader.FindGitHubPortableAsync(parts[0], parts[1], SelectedHost.Value, SelectedFlavor.Value);
     }
 
     private void SetStatus(string? text, bool error)

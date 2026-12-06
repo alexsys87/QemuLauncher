@@ -19,10 +19,16 @@ on:
 permissions:
   contents: write
 
+# A newer run replaces one still in progress.
+concurrency:
+  group: qemu-portable
+  cancel-in-progress: true
+
 jobs:
   package:
     name: QEMU portable / ${{ matrix.host }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     continue-on-error: ${{ matrix.host == 'arm64' }}
     strategy:
       fail-fast: false
@@ -80,18 +86,10 @@ jobs:
           done
           if [ -d "$root/lib/gdk-pixbuf-2.0" ]; then cp -r "$root/lib/gdk-pixbuf-2.0" "$out/lib/"; fi
 
-          # Every DLL the executables and modules load (ldd lists dependencies transitively).
-          # ldd fails on files that are not PE images: do not let that stop the step.
-          set +o pipefail
-          find "$out" \( -name '*.exe' -o -name '*.dll' \) -print0 \
-            | xargs -0 -n1 ldd 2>/dev/null \
-            | awk '{print $3}' | { grep -i "^$root/" || true; } | sort -u \
-            | while read -r dll; do cp -n "$dll" "$out/bin/"; done
-          # The loaders and modules have their own dependencies, already in bin now; run once more for them.
-          find "$out/bin" -name '*.dll' -print0 | xargs -0 -n1 ldd 2>/dev/null \
-            | awk '{print $3}' | { grep -i "^$root/" || true; } | sort -u \
-            | while read -r dll; do cp -n "$dll" "$out/bin/"; done
-          set -o pipefail
+          # DLLs: the environment holds only QEMU and its dependencies (nothing else was installed),
+          # so every DLL of <root>\bin is one QEMU or its modules may load. (ldd cannot read ARM64
+          # images under the x64-emulated MSYS2 runtime, so it is not used.)
+          cp "$root"/bin/*.dll "$out/bin/"
 
           cp "$root/share/licenses/qemu/"* "$out/" 2>/dev/null || true
           cat > "$out/README.txt" <<EOF
@@ -107,7 +105,11 @@ jobs:
       # Outside MSYS2 (plain PowerShell, no MSYS2 on PATH): proves the zip has every DLL it needs.
       - name: Test the zip on a clean PATH
         shell: pwsh
+        timeout-minutes: 10
         run: |
+          # A missing DLL must fail the step, not open a "System Error" dialog that waits forever.
+          Add-Type -Namespace Native -Name Kernel32 -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          [Native.Kernel32]::SetErrorMode(0x8003) | Out-Null
           $zip = Get-ChildItem *-portable.zip | Select-Object -First 1
           Expand-Archive $zip.FullName -DestinationPath test
           $bin = (Get-ChildItem test -Directory | Select-Object -First 1).FullName + '\bin'

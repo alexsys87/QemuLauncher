@@ -107,6 +107,7 @@
   <data name="Problem_FileMissing" xml:space="preserve"><value>Файл не найден: {0}</value></data>
   <data name="Problem_BadExtraArguments" xml:space="preserve"><value>В дополнительных аргументах не закрыта кавычка: {0}</value></data>
   <data name="Problem_NoBootDevice" xml:space="preserve"><value>Нет ни диска, ни CD-ROM, ни ядра: машине не с чего загрузиться.</value></data>
+  <data name="Problem_ZynqSingleCore" xml:space="preserve"><value>Zynq (xilinx-zynq-a9) запускает ядро только на одном процессоре, поэтому QEMU получит 1 ядро вместо {0}.</value></data>
   <data name="Problem_UnknownArchitecture" xml:space="preserve"><value>Архитектура «{0}» не описана. Добавьте её на странице «Архитектуры».</value></data>
   <data name="Editor_NewTitle" xml:space="preserve"><value>Новая виртуальная машина</value></data>
   <data name="Editor_EditTitle" xml:space="preserve"><value>{0}: настройки</value></data>
@@ -202,6 +203,7 @@
   <data name="Sd_Note_ConsoleUnknown" xml:space="preserve"><value>Неизвестно, на каком UART консоль: оба UART есть в меню View окна QEMU.</value></data>
   <data name="Sd_Note_CardEnlarged" xml:space="preserve"><value>QEMU нужна SD-карта размером со степень двойки, поэтому карта машины больше образа; лишнее место пустое.</value></data>
   <data name="Sd_Note_NotZynqDeviceTree" xml:space="preserve"><value>Дерево устройств не похоже на Zynq-7000; машина может не запуститься.</value></data>
+  <data name="Sd_Note_PhyAddressMoved" xml:space="preserve"><value>PHY Ethernet в дереве устройств перенесён на адрес 7, где его эмулирует QEMU (изменена копия, а не образ).</value></data>
   <data name="Sd_NotesImage" xml:space="preserve"><value>Образ: {0} (не изменяется: машина пишет в sdcard.qcow2)</value></data>
   <data name="Sd_NotesKernel" xml:space="preserve"><value>Ядро: {0}</value></data>
   <data name="Sd_NotesDeviceTree" xml:space="preserve"><value>Дерево устройств: {0}</value></data>

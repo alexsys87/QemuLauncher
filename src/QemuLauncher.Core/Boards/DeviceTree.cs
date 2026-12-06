@@ -13,6 +13,9 @@ public sealed class DtNode
 
     public Dictionary<string, byte[]> Properties { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Where each property's value starts in the blob, so a value can be patched in place.</summary>
+    public Dictionary<string, int> PropertyOffsets { get; } = new(StringComparer.Ordinal);
+
     public List<DtNode> Children { get; } = [];
 
     /// <summary>The unit address after '@' ("e0001000"), or null.</summary>
@@ -127,7 +130,9 @@ public static class DeviceTree
                             throw new InvalidDataException("Damaged device tree: bad property name.");
                         }
 
-                        stack.Peek().Properties[Encoding.UTF8.GetString(blob, nameStart, nameEnd - nameStart)] = blob.AsSpan(pos, length).ToArray();
+                        var propertyName = Encoding.UTF8.GetString(blob, nameStart, nameEnd - nameStart);
+                        stack.Peek().Properties[propertyName] = blob.AsSpan(pos, length).ToArray();
+                        stack.Peek().PropertyOffsets[propertyName] = pos;
                         pos = Align(pos + length);
                         break;
                     }
@@ -186,6 +191,26 @@ public static class DeviceTree
 
         return path.StartsWith('/') ? Find(root, path) : null;
     }
+
+    /// <summary>All nodes, depth first.</summary>
+    public static IEnumerable<DtNode> All(DtNode root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        var stack = new Stack<DtNode>([root]);
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            yield return node;
+            for (var i = node.Children.Count - 1; i >= 0; i--)
+            {
+                stack.Push(node.Children[i]);
+            }
+        }
+    }
+
+    /// <summary>The node whose "phandle" (or old "linux,phandle") is <paramref name="phandle"/>.</summary>
+    public static DtNode? ByPhandle(DtNode root, uint phandle) =>
+        All(root).FirstOrDefault(n => (n.GetUInt32("phandle") ?? n.GetUInt32("linux,phandle")) == phandle);
 
     /// <summary>The strings of a string-list property (NUL-separated).</summary>
     public static IReadOnlyList<string> Strings(byte[] value) =>

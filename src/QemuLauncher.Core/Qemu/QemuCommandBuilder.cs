@@ -23,6 +23,12 @@ public enum ProblemKind
 
     /// <summary>Nothing to boot from: no disk, CD-ROM or kernel (a warning only).</summary>
     NoBootDevice,
+
+    /// <summary>
+    /// xilinx-zynq-a9 cannot boot a kernel directly on more than one core (QEMU stops with "Some ROM regions
+    /// are overlapping"), so the command uses one core (a warning only). Detail: the configured core count.
+    /// </summary>
+    ZynqSingleCore,
 }
 
 public sealed record BuildProblem(ProblemKind Kind, string? Detail, bool IsError);
@@ -90,11 +96,20 @@ public static class QemuCommandBuilder
             Add("-cpu", cpu);
         }
 
-        Add("-smp", Math.Max(1, vm.Cores).ToString(CultureInfo.InvariantCulture));
+        bool kernelBoot = !string.IsNullOrWhiteSpace(vm.KernelPath);
+        var cores = Math.Max(1, vm.Cores);
+        if (cores > 1 && kernelBoot && Fallback(vm.Machine, profile.DefaultMachine) == "xilinx-zynq-a9")
+        {
+            // QEMU never sets the secondary-CPU boot address for this board, so its SMP stub lands on the
+            // kernel boot stub at address 0 and QEMU refuses to start.
+            problems.Add(new BuildProblem(ProblemKind.ZynqSingleCore, cores.ToString(CultureInfo.InvariantCulture), false));
+            cores = 1;
+        }
+
+        Add("-smp", cores.ToString(CultureInfo.InvariantCulture));
         Add("-m", Math.Max(16, vm.MemoryMb).ToString(CultureInfo.InvariantCulture) + "M");
 
         // Firmware.
-        bool kernelBoot = !string.IsNullOrWhiteSpace(vm.KernelPath);
         var firmware = vm.Firmware == FirmwareMode.Default && profile.UefiRequired && !kernelBoot ? FirmwareMode.Uefi : vm.Firmware;
         string? varsTemplate = null;
         string? varsPath = null;

@@ -50,6 +50,12 @@ public enum SdImageNote
 
     /// <summary>The device tree is not for Zynq-7000.</summary>
     NotZynqDeviceTree,
+
+    /// <summary>
+    /// The Ethernet PHY was moved to MDIO address 7 in the VM's copy of the device tree: QEMU's GEM model
+    /// answers only there, and at another address eth0 never comes up.
+    /// </summary>
+    PhyAddressMoved,
 }
 
 /// <summary>Where the kernel command line came from.</summary>
@@ -130,19 +136,10 @@ public sealed partial class ZynqSdImage
     };
 
     /// <summary>
-    /// Cores QEMU's xilinx-zynq-a9 accepts: 2 since QEMU 9.1, 1 before (and when the version is unknown,
-    /// so the VM starts in any case).
+    /// MDIO address of the PHY that QEMU's Zynq GEM model emulates (hw/arm/xilinx_zynq.c sets
+    /// "phy-addr" to 7 itself, so -global cannot change it).
     /// </summary>
-    public static int MaxCores(string? qemuVersion)
-    {
-        var parts = (qemuVersion ?? string.Empty).Split('.', '-');
-        return parts.Length >= 2
-               && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var major)
-               && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var minor)
-               && (major > 9 || (major == 9 && minor >= 1))
-            ? 2
-            : 1;
-    }
+    public const uint QemuGemPhyAddress = 7;
 
     /// <summary>Reads the image; never throws for a bad image (see <see cref="Error"/>), only for I/O errors.</summary>
     public static ZynqSdImage Analyze(string imagePath)
@@ -209,13 +206,14 @@ public sealed partial class ZynqSdImage
     /// The VM: <paramref name="sdDisk"/> (normally a qcow2 overlay over the image, <see cref="SdCardSize"/>
     /// large) on the SD slot, direct kernel boot, NAT network, the console in the QEMU window.
     /// </summary>
-    /// <param name="qemuVersion">Version of the QEMU that will run it ("9.2.0"): older ones allow one core only.</param>
-    public VmConfig CreateConfig(ArchitectureProfile profile, string name, string sdDisk, DiskFormat sdFormat, (string Kernel, string DeviceTree, string? Ramdisk) files, string? qemuVersion)
+    public VmConfig CreateConfig(ArchitectureProfile profile, string name, string sdDisk, DiskFormat sdFormat, (string Kernel, string DeviceTree, string? Ramdisk) files)
     {
         ArgumentNullException.ThrowIfNull(profile);
         var config = VmConfig.CreateFor(profile, name);
         config.MemoryMb = MemoryMb ?? profile.DefaultMemoryMb;
-        config.Cores = Math.Clamp(profile.DefaultCores, 1, MaxCores(qemuVersion));
+        // One core: with -kernel and -smp 2, xilinx-zynq-a9 writes its secondary-CPU stub over the boot
+        // stub at address 0 and QEMU refuses to start ("Some ROM regions are overlapping").
+        config.Cores = 1;
         config.Disks.Add(new VmDisk { Path = sdDisk, Format = sdFormat });
         config.KernelPath = files.Kernel;
         config.DtbPath = files.DeviceTree;
@@ -305,7 +303,7 @@ public sealed partial class ZynqSdImage
                              ?? Partitions.Skip(1).FirstOrDefault(p => p.Kind == PartitionKind.Other);
         if (Ramdisk is null && Named(RamdiskNames) is { } ramdisk && (IsReferenced(ramdisk.Entry.Name) || linuxPartition is null))
         {
-            Ramdisk = new BootFile(ramdisk.Entry.Name, boot.ReadAll(ramdisk.Entry), ramdisk.Path);
+            Ramdisk = RamdiskFile(boot.ReadAll(ramdisk.Entry), ramdisk.Path);
         }
 
         if (Kernel is null)
@@ -353,16 +351,21 @@ public sealed partial class ZynqSdImage
             }
 
             MemoryMb = ReadMemoryMb(tree);
+            if (MovePhyToQemuAddress(tree, DeviceTreeFile.Data) is { } patched)
+            {
+                DeviceTreeFile = DeviceTreeFile with { Data = patched };
+                Notes.Add(SdImageNote.PhyAddressMoved);
+            }
         }
 
         // Kernel command line: boot script, uEnv.txt, the device tree's /chosen, or a default.
-        if (BootArgs(script, ScriptBootArgs()) is { } fromScript)
+        // U-Boot imports uEnv.txt first and then runs boot.scr; both may set and use variables.
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal);
+        var uEnvSetsArgs = RunAssignments(uEnv, UEnvAssignment(), isScript: false, environment);
+        var scriptSetsArgs = RunAssignments(script, ScriptAssignment(), isScript: true, environment);
+        if ((scriptSetsArgs || uEnvSetsArgs) && environment.TryGetValue("bootargs", out var arguments) && arguments.Length > 0)
         {
-            (BootArguments, BootArgumentsFrom) = (fromScript, BootArgumentsSource.BootScript);
-        }
-        else if (BootArgs(uEnv, UEnvBootArgs()) is { } fromUEnv)
-        {
-            (BootArguments, BootArgumentsFrom) = (fromUEnv, BootArgumentsSource.UEnv);
+            (BootArguments, BootArgumentsFrom) = (arguments, scriptSetsArgs ? BootArgumentsSource.BootScript : BootArgumentsSource.UEnv);
         }
         else if (tree is not null && DeviceTree.Find(tree, "/chosen")?.GetString("bootargs") is { Length: > 0 } fromTree)
         {
@@ -457,7 +460,7 @@ public sealed partial class ZynqSdImage
                     DeviceTreeFile = new BootFile("system.dtb", data, source);
                     break;
                 default:
-                    Ramdisk = new BootFile("ramdisk.cpio.gz", data, source);
+                    Ramdisk = RamdiskFile(data, source);
                     break;
             }
         }
@@ -504,21 +507,91 @@ public sealed partial class ZynqSdImage
         return data.Length > 0x28 && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(0x24)) == 0x016F2818 ? "zImage" : "Image";
     }
 
-    private static string? BootArgs(string? text, Regex pattern)
+    /// <summary>
+    /// Runs the variable assignments of a boot script ("setenv name value") or uEnv.txt ("name=value")
+    /// in order, expanding ${name} / $name as U-Boot does (an unset variable is empty). Returns whether
+    /// "bootargs" was set.
+    /// </summary>
+    private static bool RunAssignments(string? text, Regex assignment, bool isScript, Dictionary<string, string> environment)
     {
         if (string.IsNullOrEmpty(text))
+        {
+            return false;
+        }
+
+        var setsArgs = false;
+        foreach (var line in text.Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n'))
+        {
+            // In a script ';' separates commands; in uEnv.txt it is part of a value (uenvcmd=a; b).
+            foreach (var command in isScript ? line.Split(';') : [line])
+            {
+                var m = assignment.Match(command);
+                if (!m.Success)
+                {
+                    continue;
+                }
+
+                var name = m.Groups["k"].Value;
+                var value = m.Groups["v"].Value.Trim();
+                if (value.Length >= 2 && (value[0] is '\'' or '"') && value[^1] == value[0])
+                {
+                    value = value[1..^1];
+                }
+
+                value = Spaces().Replace(Variable().Replace(value, v => environment.GetValueOrDefault(v.Groups["n"].Value, string.Empty)), " ").Trim();
+                if (value.Length == 0)
+                {
+                    environment.Remove(name);
+                }
+                else
+                {
+                    environment[name] = value;
+                }
+
+                setsArgs |= name == "bootargs";
+            }
+        }
+
+        return setsArgs;
+    }
+
+    /// <summary>The ramdisk without a U-Boot header ("uInitrd", "uramdisk.image.gz"): QEMU gets the cpio itself.</summary>
+    private static BootFile RamdiskFile(byte[] data, string source)
+    {
+        if (UBootImage.Type(data) == UBootImage.TypeRamdisk)
+        {
+            var size = (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(12)), (uint)(data.Length - UBootImage.HeaderSize));
+            data = data.AsSpan(UBootImage.HeaderSize, size).ToArray();
+        }
+
+        return new BootFile("ramdisk.img", data, source);
+    }
+
+    /// <summary>
+    /// A copy of the device tree whose GEM0 PHY is at <see cref="QemuGemPhyAddress"/>; null when it is there
+    /// already or the tree does not describe one. Only the "reg" value changes (same length), in place.
+    /// </summary>
+    private static byte[]? MovePhyToQemuAddress(DtNode tree, byte[] blob)
+    {
+        var gem = DeviceTree.All(tree).FirstOrDefault(n =>
+            n.Name.StartsWith("ethernet@", StringComparison.Ordinal) && string.Equals(n.UnitAddress, "e000b000", StringComparison.OrdinalIgnoreCase));
+        if (gem is null || gem.GetString("status") == "disabled")
         {
             return null;
         }
 
-        string? found = null;
-        foreach (Match m in pattern.Matches(text))
+        var phy = gem.GetUInt32("phy-handle") is { } handle ? DeviceTree.ByPhandle(tree, handle) : null;
+        phy ??= DeviceTree.All(gem).Skip(1).FirstOrDefault(n =>
+            n.Name.StartsWith("ethernet-phy", StringComparison.Ordinal) || n.Name.StartsWith("phy@", StringComparison.Ordinal));
+        if (phy?.Get("reg") is not { Length: 4 } reg || !phy.PropertyOffsets.TryGetValue("reg", out var offset)
+            || BinaryPrimitives.ReadUInt32BigEndian(reg) == QemuGemPhyAddress)
         {
-            found = m.Groups["v"].Value.Trim().TrimEnd(';').Trim().Trim('\'', '"').Trim();
+            return null;
         }
 
-        // A value built from other variables (${…}) cannot be expanded here.
-        return found is { Length: > 0 } && !found.Contains('$', StringComparison.Ordinal) ? found : null;
+        var copy = (byte[])blob.Clone();
+        BinaryPrimitives.WriteUInt32BigEndian(copy.AsSpan(offset), QemuGemPhyAddress);
+        return copy;
     }
 
     /// <summary>The UART (0 or 1) of console=ttyPSn (through /aliases/serialN) or of /chosen/stdout-path.</summary>
@@ -568,11 +641,17 @@ public sealed partial class ZynqSdImage
         return mb is >= 128 and <= 2048 ? (int)mb : null;
     }
 
-    [GeneratedRegex(@"^\s*(?:setenv|env\s+set)\s+bootargs\s+(?<v>.+?)\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
-    private static partial Regex ScriptBootArgs();
+    [GeneratedRegex(@"^\s*(?:setenv|env\s+set)\s+(?<k>[A-Za-z0-9_.-]+)(?:\s+(?<v>.*))?$", RegexOptions.CultureInvariant)]
+    private static partial Regex ScriptAssignment();
 
-    [GeneratedRegex(@"^\s*bootargs\s*=\s*(?<v>.+?)\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
-    private static partial Regex UEnvBootArgs();
+    [GeneratedRegex(@"^\s*(?<k>[A-Za-z0-9_.-]+)\s*=(?<v>.*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex UEnvAssignment();
+
+    [GeneratedRegex(@"\$\{(?<n>[A-Za-z0-9_.-]+)\}|\$(?<n>[A-Za-z0-9_]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex Variable();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex Spaces();
 
     [GeneratedRegex(@"console=ttyPS(?<n>\d)", RegexOptions.CultureInvariant)]
     private static partial Regex ConsoleArgument();

@@ -114,6 +114,7 @@ S = [
 ("Problem_FileMissing", "File not found: {0}", "Файл не найден: {0}"),
 ("Problem_BadExtraArguments", "A quote is not closed in the extra arguments: {0}", "В дополнительных аргументах не закрыта кавычка: {0}"),
 ("Problem_NoBootDevice", "No disk, CD-ROM or kernel: the VM has nothing to boot from.", "Нет ни диска, ни CD-ROM, ни ядра: машине не с чего загрузиться."),
+("Problem_ZynqSingleCore", "Zynq (xilinx-zynq-a9) boots a kernel on one core only, so QEMU gets 1 core instead of {0}.", "Zynq (xilinx-zynq-a9) запускает ядро только на одном процессоре, поэтому QEMU получит 1 ядро вместо {0}."),
 ("Problem_UnknownArchitecture", "Architecture \"{0}\" is not defined. Add it on the Architectures page.", "Архитектура «{0}» не описана. Добавьте её на странице «Архитектуры»."),
 
 ("Editor_NewTitle", "New virtual machine", "Новая виртуальная машина"),
@@ -212,6 +213,7 @@ S = [
 ("Sd_Note_ConsoleUnknown", "The console UART is not known: both UARTs are in the View menu of the QEMU window.", "Неизвестно, на каком UART консоль: оба UART есть в меню View окна QEMU."),
 ("Sd_Note_CardEnlarged", "QEMU needs an SD card whose size is a power of two, so the VM's card is larger than the image; the extra space is empty.", "QEMU нужна SD-карта размером со степень двойки, поэтому карта машины больше образа; лишнее место пустое."),
 ("Sd_Note_NotZynqDeviceTree", "The device tree does not look like Zynq-7000; the VM may not start.", "Дерево устройств не похоже на Zynq-7000; машина может не запуститься."),
+("Sd_Note_PhyAddressMoved", "The Ethernet PHY in the device tree was moved to address 7, where QEMU emulates it (the copy is changed, not the image).", "PHY Ethernet в дереве устройств перенесён на адрес 7, где его эмулирует QEMU (изменена копия, а не образ)."),
 ("Sd_NotesImage", "Image: {0} (it is not changed: the VM writes to sdcard.qcow2)", "Образ: {0} (не изменяется: машина пишет в sdcard.qcow2)"),
 ("Sd_NotesKernel", "Kernel: {0}", "Ядро: {0}"),
 ("Sd_NotesDeviceTree", "Device tree: {0}", "Дерево устройств: {0}"),

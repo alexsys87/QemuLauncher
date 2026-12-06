@@ -61,8 +61,11 @@ public sealed class ZynqSdImageTests
         Assert.Equal("devicetree.dtb", image.DeviceTreeFile!.Source);
 
         // Long file name; no Linux partition, so the ramdisk is the root file system.
-        Assert.Equal("uramdisk.image.gz", image.Ramdisk!.FileName);
-        Assert.Equal(UBootImage.TypeRamdisk, UBootImage.Type(image.Ramdisk.Data));
+        // QEMU loads -initrd as is, so the U-Boot header of uramdisk.image.gz is cut off.
+        Assert.Equal("ramdisk.img", image.Ramdisk!.FileName);
+        Assert.Equal("uramdisk.image.gz", image.Ramdisk.Source);
+        Assert.Equal(0x1f, image.Ramdisk.Data[0]);
+        Assert.False(UBootImage.IsUImage(image.Ramdisk.Data));
 
         Assert.Equal("console=ttyPS0,115200 root=/dev/ram rw earlyprintk", image.BootArguments);
         Assert.Equal(BootArgumentsSource.UEnv, image.BootArgumentsFrom);
@@ -88,7 +91,7 @@ public sealed class ZynqSdImageTests
 
         // The gzip'ed kernel is unpacked: QEMU wants the zImage itself.
         Assert.Equal("zImage", image.Kernel!.FileName);
-        Assert.Equal("ramdisk.cpio.gz", image.Ramdisk!.FileName);
+        Assert.Equal("ramdisk.img", image.Ramdisk!.FileName);
         Assert.Equal(0x1f, image.Ramdisk.Data[0]);
         Assert.True(DeviceTree.IsDeviceTree(image.DeviceTreeFile!.Data));
         Assert.Equal(1, image.ConsoleUart);
@@ -123,12 +126,11 @@ public sealed class ZynqSdImageTests
             Assert.Null(files.Ramdisk);
 
             var sd = Path.Combine(folder, "sd.qcow2");
-            var config = image.CreateConfig(Zynq, "Board", sd, DiskFormat.Qcow2, files, "10.1.2");
+            var config = image.CreateConfig(Zynq, "Board", sd, DiskFormat.Qcow2, files);
             Assert.Equal("armhf-zynq", config.ArchitectureId);
             Assert.Equal("xilinx-zynq-a9", config.Machine);
             Assert.Equal(512, config.MemoryMb);
-            Assert.Equal(2, config.Cores);
-            Assert.Equal(1, image.CreateConfig(Zynq, "Board", sd, DiskFormat.Qcow2, files, "8.2.2").Cores);
+            Assert.Equal(1, config.Cores);
             Assert.Equal(files.Kernel, config.KernelPath);
             Assert.Equal(image.BootArguments, config.KernelArguments);
             Assert.Equal("-serial null -serial vc", config.ExtraArguments);
@@ -145,16 +147,53 @@ public sealed class ZynqSdImageTests
         }
     }
 
-    [Theory]
-    [InlineData("10.1.2", 2)]
-    [InlineData("9.1.0", 2)]
-    [InlineData("9.2.50", 2)]
-    [InlineData("9.0.2", 1)]
-    [InlineData("8.2.2", 1)]
-    [InlineData(null, 1)]
-    [InlineData("unknown", 1)]
-    public void Zynq_machine_has_two_cores_since_qemu_9_1(string? version, int cores) =>
-        Assert.Equal(cores, ZynqSdImage.MaxCores(version));
+    [Fact]
+    public void Alpine_s9_card_gets_a_phy_at_qemu_address_and_script_bootargs()
+    {
+        using var disk = Fixture("s9");
+        var image = ZynqSdImage.Analyze(disk, "alpine-zynq-s9-persistent.img");
+
+        Assert.Null(image.Error);
+        Assert.Equal([PartitionKind.Fat, PartitionKind.Linux, PartitionKind.Linux], image.Partitions.Select(p => p.Kind));
+        Assert.Equal(4L << 20, image.Partitions[0].Offset);
+        Assert.Equal("zImage", image.Kernel!.FileName);
+        Assert.Equal("devicetree.dtb", image.DeviceTreeFile!.Source);
+
+        // uInitrd: U-Boot header removed.
+        Assert.Equal("uInitrd", image.Ramdisk!.Source);
+        Assert.Equal(0x1f, image.Ramdisk.Data[0]);
+
+        // boot.scr wins over chosen/bootargs; the unset ${bootargs_extra} expands to nothing.
+        Assert.Equal("console=ttyPS0,115200 earlycon", image.BootArguments);
+        Assert.Equal(BootArgumentsSource.BootScript, image.BootArgumentsFrom);
+        Assert.Equal(1, image.ConsoleUart);
+
+        // QEMU's GEM has its PHY at MDIO address 7: the copy of the device tree is changed, the card is not.
+        Assert.Contains(SdImageNote.PhyAddressMoved, image.Notes);
+        var root = DeviceTree.Parse(image.DeviceTreeFile.Data);
+        var phy = DeviceTree.Find(root, "/axi/ethernet@e000b000/ethernet-phy@1")!;
+        Assert.Equal(ZynqSdImage.QemuGemPhyAddress, phy.GetUInt32("reg"));
+        var boot = FatVolume.TryOpen(disk, image.Partitions[0].Offset)!;
+        var original = DeviceTree.Find(DeviceTree.Parse(boot.ReadAll(boot.Find("devicetree.dtb")!)), "/axi/ethernet@e000b000/ethernet-phy@1")!;
+        Assert.Equal(1u, original.GetUInt32("reg"));
+    }
+
+    [Fact]
+    public void Zynq_kernel_boot_runs_on_one_core()
+    {
+        // QEMU's xilinx-zynq-a9 with -kernel and -smp 2 fails: "Some ROM regions are overlapping" (bootloader/smpboot).
+        Assert.Equal(1, Zynq.DefaultCores);
+        var vm = new VmConfig { Name = "Old", ArchitectureId = Zynq.Id, Machine = "xilinx-zynq-a9", Cores = 2, KernelPath = "zImage" };
+        var command = Qemu.QemuCommandBuilder.Build(vm, Zynq, null, Path.GetTempPath());
+        Assert.Contains("-smp 1", command.ToCommandLine());
+        var problem = Assert.Single(command.Problems, p => p.Kind == Qemu.ProblemKind.ZynqSingleCore);
+        Assert.False(problem.IsError);
+        Assert.Equal("2", problem.Detail);
+
+        // Without -kernel (e.g. a BootROM image in extra arguments) the cores are left alone.
+        vm.KernelPath = null;
+        Assert.Contains("-smp 2", Qemu.QemuCommandBuilder.Build(vm, Zynq, null, Path.GetTempPath()).ToCommandLine());
+    }
 
     [Fact]
     public void Not_a_disk_image_is_reported()

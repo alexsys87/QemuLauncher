@@ -114,7 +114,55 @@ truncate -s 2M superfloppy.img
 mkfs.fat -F 12 -n BOOT superfloppy.img >/dev/null
 mcopy -i superfloppy.img external.ub ::image.ub
 
-for f in petalinux classic superfloppy; do
+# 4. Like alpine_linux_manual's Antminer S9 card: FAT32 at 4 MiB with zImage, devicetree.dtb, uInitrd
+#    (U-Boot ramdisk header), boot.scr that sets bootargs with ${bootargs_extra} and a uEnv.txt that only
+#    sources it; two Linux partitions. The device tree has the Ethernet PHY at MDIO address 1.
+cat > s9.dts <<'DTS'
+/dts-v1/;
+/ {
+    #address-cells = <1>;
+    #size-cells = <1>;
+    compatible = "bitmain,antminer-s9", "xlnx,zynq-7000";
+    model = "Test S9";
+    aliases { ethernet0 = &gem0; serial0 = &uart1; };
+    chosen { bootargs = "earlycon"; stdout-path = "serial0:115200n8"; };
+    memory@0 { device_type = "memory"; reg = <0x0 0x20000000>; };
+    axi {
+        #address-cells = <1>;
+        #size-cells = <1>;
+        uart0: serial@e0000000 { compatible = "xlnx,xuartps"; reg = <0xe0000000 0x1000>; status = "disabled"; };
+        uart1: serial@e0001000 { compatible = "xlnx,xuartps"; reg = <0xe0001000 0x1000>; };
+        gem0: ethernet@e000b000 {
+            compatible = "cdns,zynq-gem"; reg = <0xe000b000 0x1000>;
+            #address-cells = <1>; #size-cells = <0>;
+            phy-mode = "rgmii-id"; phy-handle = <&ethernet_phy>;
+            ethernet_phy: ethernet-phy@1 { reg = <1>; };
+        };
+    };
+};
+DTS
+dtc -q -I dts -O dtb -o s9.dtb s9.dts
+mkimage -A arm -O linux -T ramdisk -C gzip -d rootfs.cpio.gz uInitrd >/dev/null
+cat > s9.cmd <<'CMD'
+echo Booting Alpine
+setenv kernel_addr_r 0x2000000
+if test -z "${devtype}"; then setenv devtype mmc; setenv devnum 0; setenv distro_bootpart 1; fi
+setenv bootargs console=ttyPS0,115200 earlycon ${bootargs_extra}
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} zImage && load ${devtype} ${devnum}:${distro_bootpart} 0x4000000 devicetree.dtb && load ${devtype} ${devnum}:${distro_bootpart} 0x5000000 uInitrd; then bootz ${kernel_addr_r} 0x5000000 0x4000000; fi
+CMD
+mkimage -A arm -O linux -T script -C none -n boot -d s9.cmd s9.scr >/dev/null
+printf '%s\n' 'uenvcmd=load mmc 0:1 0x3000000 boot.scr && source 0x3000000' > s9-uEnv.txt
+truncate -s 34M s9boot.fat
+mkfs.fat -F 32 -n BOOT s9boot.fat >/dev/null
+mcopy -i s9boot.fat BOOT.BIN zImage uInitrd ::
+mcopy -i s9boot.fat s9.dtb ::devicetree.dtb
+mcopy -i s9boot.fat s9.scr ::boot.scr
+mcopy -i s9boot.fat s9-uEnv.txt ::uEnv.txt
+truncate -s 43M s9.img
+printf 'label: dos\nunit: sectors\nstart=8192, size=69632, type=c, bootable\nstart=77824, size=4096, type=83\nstart=81920, size=4096, type=83\n' | sfdisk -q s9.img
+dd if=s9boot.fat of=s9.img bs=1M seek=4 conv=notrunc status=none
+
+for f in petalinux classic superfloppy s9; do
     gzip -9 -n -c "$f.img" > "$out/$f.img.gz"
 done
 ls -la "$out"/*.img.gz

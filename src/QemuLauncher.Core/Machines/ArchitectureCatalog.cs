@@ -107,7 +107,9 @@ public sealed partial class ArchitectureCatalog
             Cpus = ["cortex-a9"],
             Accelerators = ["tcg"],
             DefaultMemoryMb = 512,
-            DefaultCores = 2,
+            // One core: with -kernel and -smp 2 QEMU's xilinx-zynq-a9 puts its secondary-CPU stub over the
+            // boot stub at address 0 and refuses to start ("Some ROM regions are overlapping").
+            DefaultCores = 1,
             DiskBus = StorageBus.Sd,
             CdromBus = StorageBus.Sd,
             NetworkDevice = string.Empty,

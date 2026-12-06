@@ -237,7 +237,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
                 return;
             }
 
-            var config = image.CreateConfig(profile, name, sd, DiskFormat.Qcow2, files, _manager.Qemu.Version);
+            var config = image.CreateConfig(profile, name, sd, DiskFormat.Qcow2, files);
             config.Notes = Describe(image);
             _manager.Save(new StoredVm(config, folder));
             if (Machines.FirstOrDefault(m => m.Id == config.Id) is { } item)

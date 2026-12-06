@@ -107,6 +107,7 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Problem_FileMissing" xml:space="preserve"><value>File not found: {0}</value></data>
   <data name="Problem_BadExtraArguments" xml:space="preserve"><value>A quote is not closed in the extra arguments: {0}</value></data>
   <data name="Problem_NoBootDevice" xml:space="preserve"><value>No disk, CD-ROM or kernel: the VM has nothing to boot from.</value></data>
+  <data name="Problem_ZynqSingleCore" xml:space="preserve"><value>Zynq (xilinx-zynq-a9) boots a kernel on one core only, so QEMU gets 1 core instead of {0}.</value></data>
   <data name="Problem_UnknownArchitecture" xml:space="preserve"><value>Architecture "{0}" is not defined. Add it on the Architectures page.</value></data>
   <data name="Editor_NewTitle" xml:space="preserve"><value>New virtual machine</value></data>
   <data name="Editor_EditTitle" xml:space="preserve"><value>{0}: settings</value></data>
@@ -202,6 +203,7 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Sd_Note_ConsoleUnknown" xml:space="preserve"><value>The console UART is not known: both UARTs are in the View menu of the QEMU window.</value></data>
   <data name="Sd_Note_CardEnlarged" xml:space="preserve"><value>QEMU needs an SD card whose size is a power of two, so the VM's card is larger than the image; the extra space is empty.</value></data>
   <data name="Sd_Note_NotZynqDeviceTree" xml:space="preserve"><value>The device tree does not look like Zynq-7000; the VM may not start.</value></data>
+  <data name="Sd_Note_PhyAddressMoved" xml:space="preserve"><value>The Ethernet PHY in the device tree was moved to address 7, where QEMU emulates it (the copy is changed, not the image).</value></data>
   <data name="Sd_NotesImage" xml:space="preserve"><value>Image: {0} (it is not changed: the VM writes to sdcard.qcow2)</value></data>
   <data name="Sd_NotesKernel" xml:space="preserve"><value>Kernel: {0}</value></data>
   <data name="Sd_NotesDeviceTree" xml:space="preserve"><value>Device tree: {0}</value></data>

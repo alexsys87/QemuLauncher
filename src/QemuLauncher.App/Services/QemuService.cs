@@ -145,6 +145,19 @@ public sealed partial class QemuService : ObservableObject
         return result is { ExitCode: 0 } ? null : result?.Output.Trim() ?? tool;
     }
 
+    /// <summary>Creates a qcow2 overlay over an existing raw image; returns null on success or QEMU's message.</summary>
+    public async Task<string?> CreateOverlayAsync(string overlay, string backing, long sizeBytes)
+    {
+        if (Installation?.ImageTool is not { } tool)
+        {
+            return "qemu-img.exe";
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(overlay)!);
+        var result = await RunAsync(tool, QemuOutput.OverlayCreateArguments(overlay, backing, "raw", sizeBytes), TimeSpan.FromMinutes(2));
+        return result is { ExitCode: 0 } ? null : result?.Output.Trim() ?? tool;
+    }
+
     private async Task SetInstallationAsync(QemuInstallation? installation)
     {
         Installation = installation;

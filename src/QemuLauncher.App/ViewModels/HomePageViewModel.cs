@@ -6,6 +6,8 @@ using CommunityToolkit.Mvvm.Input;
 using QemuLauncher.App.Localization;
 using QemuLauncher.App.Services;
 using QemuLauncher.App.Views.Pages;
+using QemuLauncher.Core.Boards;
+using QemuLauncher.Core.Machines;
 using QemuLauncher.Core.Qemu;
 
 namespace QemuLauncher.App.ViewModels;
@@ -20,6 +22,10 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
 
     [ObservableProperty]
     private string? _message;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunSdImageCommand))]
+    private bool _isImporting;
 
     public HomePageViewModel(VmManager manager, DialogService dialogs, Navigator navigator, VmEditorPageViewModel editor)
     {
@@ -173,6 +179,122 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
 
     [RelayCommand]
     private void OpenQemuPage() => _navigator.Show(typeof(QemuPage));
+
+    /// <summary>File types offered for drag and drop of an SD card image onto the list.</summary>
+    public static bool IsSdImageFile(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".img" or ".wic" or ".raw" or ".sdcard";
+
+    private bool CanRunSdImage() => !IsImporting;
+
+    /// <summary>"Run SD card image": pick a Zynq-7000 card image, create a VM for it and start it.</summary>
+    [RelayCommand(CanExecute = nameof(CanRunSdImage))]
+    private async Task RunSdImageAsync()
+    {
+        if (DialogService.OpenFile("Filter_SdImages") is { } path)
+        {
+            await RunSdImageFileAsync(path);
+        }
+    }
+
+    /// <summary>
+    /// Reads the boot partition of <paramref name="imagePath"/> (kernel, device tree, ramdisk, boot
+    /// arguments, console UART), creates a VM whose SD card is a qcow2 overlay over the image (the image
+    /// itself is not changed) and starts it.
+    /// </summary>
+    public async Task RunSdImageFileAsync(string imagePath)
+    {
+        if (IsImporting)
+        {
+            return;
+        }
+
+        var profile = _manager.Qemu.Catalog.Find("armhf-zynq") ?? ArchitectureCatalog.BuiltIn.First(p => p.Id == "armhf-zynq");
+        if (_manager.Qemu.Installation is not { } qemu || !qemu.Supports(profile) || qemu.ImageTool is null)
+        {
+            Message = Loc.Format("Sd_NeedQemuArm", profile.ExecutableFileName, profile.DisplayName);
+            return;
+        }
+
+        IsImporting = true;
+        Message = Loc.Format("Sd_Reading", Path.GetFileName(imagePath));
+        try
+        {
+            var image = await Task.Run(() => ZynqSdImage.Analyze(imagePath));
+            if (image.Error is { } error)
+            {
+                Message = Loc.Format($"Sd_Error_{error}", Path.GetFileName(imagePath), image.ErrorDetail ?? string.Empty);
+                return;
+            }
+
+            var name = Path.GetFileNameWithoutExtension(imagePath);
+            var folder = _manager.NewFolderFor(name);
+            var files = await Task.Run(() => image.WriteBootFiles(folder));
+            var sd = Path.Combine(folder, "sdcard.qcow2");
+            if (await _manager.Qemu.CreateOverlayAsync(sd, imagePath, image.SdCardSize) is { } failure)
+            {
+                Message = Loc.Format("Sd_OverlayFailed", failure);
+                TryDeleteFolder(folder);
+                return;
+            }
+
+            var config = image.CreateConfig(profile, name, sd, DiskFormat.Qcow2, files);
+            config.Notes = Describe(image);
+            _manager.Save(new StoredVm(config, folder));
+            if (Machines.FirstOrDefault(m => m.Id == config.Id) is { } item)
+            {
+                item.LastError = _manager.Start(item);
+            }
+
+            Message = string.Join(' ', new[] { Loc.Format("Sd_Started", name, image.Kernel!.Source, image.DeviceTreeFile!.Source, ConsoleText(image)) }
+                .Concat(image.Notes.Select(n => Loc.Get($"Sd_Note_{n}"))));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Message = Loc.Format("Sd_Failed", ex.Message);
+        }
+        finally
+        {
+            IsImporting = false;
+        }
+    }
+
+    private static void TryDeleteFolder(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static string ConsoleText(ZynqSdImage image) => image.ConsoleUart switch
+    {
+        0 => "UART0",
+        1 => "UART1",
+        _ => Loc.Get("Sd_ConsoleBoth"),
+    };
+
+    /// <summary>What was found, kept in the VM's notes.</summary>
+    private static string Describe(ZynqSdImage image)
+    {
+        var lines = new List<string>
+        {
+            Loc.Format("Sd_NotesImage", image.ImagePath),
+            Loc.Format("Sd_NotesKernel", image.Kernel!.Source),
+            Loc.Format("Sd_NotesDeviceTree", image.DeviceTreeFile!.Source),
+        };
+        if (image.Ramdisk is { } ramdisk)
+        {
+            lines.Add(Loc.Format("Sd_NotesRamdisk", ramdisk.Source));
+        }
+
+        lines.Add(Loc.Format("Sd_NotesBootArgs", Loc.Get($"Sd_BootArgs_{image.BootArgumentsFrom}")));
+        lines.Add(Loc.Format("Sd_NotesConsole", ConsoleText(image)));
+        lines.AddRange(image.Notes.Select(n => Loc.Get($"Sd_Note_{n}")));
+        return string.Join(Environment.NewLine, lines);
+    }
 
     private async Task Control(VmItemViewModel? item, Func<VmProcess, Task> action)
     {

@@ -71,6 +71,14 @@ public static partial class QemuOutput
     public static IReadOnlyList<string> ImageCreateArguments(string path, DiskFormat format, int sizeGb) =>
         ["create", "-f", QemuCommandBuilder.FormatName(format), path, $"{Math.Max(1, sizeGb)}G"];
 
+    /// <summary>
+    /// Arguments of "qemu-img create" for a qcow2 overlay over <paramref name="backing"/>: the VM writes to the
+    /// overlay and the original image stays as it is. The overlay may be larger than the backing image
+    /// (reads past its end return zeros), which gives an SD card a power-of-two size.
+    /// </summary>
+    public static IReadOnlyList<string> OverlayCreateArguments(string overlay, string backing, string backingFormat, long sizeBytes) =>
+        ["create", "-f", "qcow2", "-F", backingFormat, "-b", Path.GetFullPath(backing), overlay, sizeBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+
     private static IEnumerable<string> Lines(string? output) =>
         (output ?? string.Empty).Replace("\r", string.Empty, StringComparison.Ordinal)
             .Split('\n')

@@ -45,6 +45,17 @@ public sealed partial class LocalizationTests
     }
 
     [Fact]
+    public void Sd_image_messages_exist_for_every_case()
+    {
+        // HomePageViewModel builds these keys from enum names ($"Sd_Error_{error}").
+        var neutral = Load("Strings.resx");
+        var keys = Enum.GetNames<Boards.SdImageError>().Select(n => "Sd_Error_" + n)
+            .Concat(Enum.GetNames<Boards.SdImageNote>().Select(n => "Sd_Note_" + n))
+            .Concat(Enum.GetNames<Boards.BootArgumentsSource>().Select(n => "Sd_BootArgs_" + n));
+        Assert.Empty(keys.Where(k => !neutral.ContainsKey(k)));
+    }
+
+    [Fact]
     public void No_value_is_empty()
     {
         foreach (var file in TranslationFiles().Append(Path.Combine(Folder, "Strings.resx")))

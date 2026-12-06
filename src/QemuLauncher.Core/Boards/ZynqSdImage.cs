@@ -31,6 +31,12 @@ public enum SdImageError
 
     /// <summary>The image is for Zynq UltraScale+ (64-bit ARM), not Zynq-7000.</summary>
     NotZynq7000,
+
+    /// <summary>
+    /// The image is for another board (Raspberry Pi, BeagleBone…): its device tree is not Zynq-7000, or the
+    /// boot partition holds another board's firmware. Detail: the board's name.
+    /// </summary>
+    OtherBoard,
 }
 
 /// <summary>What the user should know about a started image.</summary>
@@ -77,6 +83,12 @@ public sealed partial class ZynqSdImage
 {
     /// <summary>Linux names the Zynq UARTs ttyPS*, and QEMU's first -serial is UART0 (0xE0000000).</summary>
     public const string DefaultConsole = "console=ttyPS0,115200";
+
+    private static readonly string[] RaspberryPiFiles = ["bootcode.bin", "start.elf", "start4.elf", "fixup.dat", "config.txt", "cmdline.txt", "kernel7.img", "kernel8.img", "kernel7l.img"];
+
+    /// <summary>Devices only Zynq-7000 has (the Zynq UltraScale+ ones were rejected before).</summary>
+    private static bool IsZynqDevice(string compatible) =>
+        compatible.StartsWith("xlnx,zynq-", StringComparison.OrdinalIgnoreCase) || compatible.StartsWith("xlnx,ps7-", StringComparison.OrdinalIgnoreCase);
 
     private static readonly string[] KernelNames = ["zImage", "uImage", "Image", "vmlinuz"];
     private static readonly string[] DeviceTreeNames = ["devicetree.dtb", "system.dtb", "system-top.dtb"];
@@ -251,6 +263,13 @@ public sealed partial class ZynqSdImage
         {
             Notes.Add(SdImageNote.BootBinIgnored);
         }
+        else if (RaspberryPiFiles.Count(name => files.Any(f => string.Equals(f.Entry.Name, name, StringComparison.OrdinalIgnoreCase))) >= 2
+                 || files.Any(f => f.Entry.Name.StartsWith("bcm27", StringComparison.OrdinalIgnoreCase) && f.Entry.Name.EndsWith(".dtb", StringComparison.OrdinalIgnoreCase)))
+        {
+            // Raspberry Pi firmware (bootcode.bin, start*.elf, kernel*.img, bcm27xx-*.dtb): not a Zynq card.
+            Fail(SdImageError.OtherBoard, "Raspberry Pi");
+            return;
+        }
 
         // The boot script / uEnv.txt: kernel command line and the names of the files U-Boot loads.
         string? script = null;
@@ -334,6 +353,14 @@ public sealed partial class ZynqSdImage
             if (compatible.Any(s => s.Contains("zynqmp", StringComparison.OrdinalIgnoreCase)))
             {
                 Fail(SdImageError.NotZynq7000);
+                return;
+            }
+
+            if (!compatible.Any(s => s.Contains("zynq", StringComparison.OrdinalIgnoreCase))
+                && !DeviceTree.All(tree).Any(n => n.Get("compatible") is { } nc && DeviceTree.Strings(nc).Any(IsZynqDevice)))
+            {
+                // Neither the board nor any of its devices is Zynq: another SoC's card.
+                Fail(SdImageError.OtherBoard, tree.GetString("model") ?? (compatible is [var first, ..] ? first : "?"));
                 return;
             }
 

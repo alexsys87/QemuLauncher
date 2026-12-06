@@ -62,8 +62,8 @@ Close QemuLauncher and unpack the archive over the current copy.</value></data>
   <data name="Home_Create" xml:space="preserve"><value>New VM</value></data>
   <data name="Home_AddExisting" xml:space="preserve"><value>Add existing</value></data>
   <data name="Home_Refresh" xml:space="preserve"><value>Reload the list</value></data>
-  <data name="Home_RunSdImage" xml:space="preserve"><value>Run SD card image</value></data>
-  <data name="Home_RunSdImageHint" xml:space="preserve"><value>A Zynq-7000 (Zynq-7010/7020) card image (.img): the kernel, device tree and boot arguments are taken from its boot partition, a VM is created and started. You can also drop the file onto this page.</value></data>
+  <data name="Home_RunSdImage" xml:space="preserve"><value>Run Zynq-7000 image</value></data>
+  <data name="Home_RunSdImageHint" xml:space="preserve"><value>Only for SD card images of Xilinx Zynq-7000 boards (Zynq-7010/7020, .img); images of other boards (Raspberry Pi and others) are not supported. The kernel, device tree and boot arguments are taken from the boot partition, a VM is created and started. You can also drop the file onto this page. The button is shown when QEMU with qemu-system-arm is installed.</value></data>
   <data name="Home_NoQemuTitle" xml:space="preserve"><value>QEMU is not installed</value></data>
   <data name="Home_NoQemuText" xml:space="preserve"><value>Download QEMU for Windows or choose the folder where it is installed.</value></data>
   <data name="Home_OpenQemuPage" xml:space="preserve"><value>Get QEMU</value></data>
@@ -185,7 +185,7 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Filter_All" xml:space="preserve"><value>All files|*.*</value></data>
   <data name="Filter_Dtb" xml:space="preserve"><value>Device trees|*.dtb|All files|*.*</value></data>
   <data name="Filter_Firmware" xml:space="preserve"><value>Firmware|*.fd;*.bin;*.rom|All files|*.*</value></data>
-  <data name="Filter_SdImages" xml:space="preserve"><value>SD card images|*.img;*.wic;*.raw;*.sdcard|All files|*.*</value></data>
+  <data name="Filter_SdImages" xml:space="preserve"><value>Zynq-7000 SD card images|*.img;*.wic;*.raw;*.sdcard|All files|*.*</value></data>
   <data name="Sd_NeedQemuArm" xml:space="preserve"><value>{1} needs {0} and qemu-img. Install QEMU on the QEMU page (Architecture: {1}).</value></data>
   <data name="Sd_Reading" xml:space="preserve"><value>Reading {0}…</value></data>
   <data name="Sd_Error_NoPartitions" xml:space="preserve"><value>{0} is not a disk image: it has no partition table and no FAT file system.{1}</value></data>
@@ -193,6 +193,7 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Sd_Error_NoKernel" xml:space="preserve"><value>The boot partition of {0} has no kernel: zImage, uImage, Image or image.ub.{1}</value></data>
   <data name="Sd_Error_NoDeviceTree" xml:space="preserve"><value>The boot partition of {0} has no device tree (.dtb, or image.ub with one); Zynq Linux cannot start without it.{1}</value></data>
   <data name="Sd_Error_UnsupportedCompression" xml:space="preserve"><value>The FIT image in {0} is compressed with {1}; only uncompressed and gzip images are supported.</value></data>
+  <data name="Sd_Error_OtherBoard" xml:space="preserve"><value>{0} is not a Zynq-7000 image: it is for {1}. Only Zynq-7000 SD card images can be started this way; create a VM for other boards manually.</value></data>
   <data name="Sd_Error_NotZynq7000" xml:space="preserve"><value>{0} is for Zynq UltraScale+ (64-bit ARM), not for Zynq-7000.{1}</value></data>
   <data name="Sd_OverlayFailed" xml:space="preserve"><value>qemu-img could not create the VM's SD card: {0}</value></data>
   <data name="Sd_Failed" xml:space="preserve"><value>Could not read the image: {0}</value></data>

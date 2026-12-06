@@ -84,6 +84,22 @@ Close QemuLauncher and unpack the archive over the current copy.</value></data>
   <data name="Vm_Edit" xml:space="preserve"><value>Settings</value></data>
   <data name="Vm_CopyCommand" xml:space="preserve"><value>Copy the QEMU command line</value></data>
   <data name="Vm_OpenFolder" xml:space="preserve"><value>Open the VM folder</value></data>
+  <data name="Vm_Console" xml:space="preserve"><value>Console</value></data>
+  <data name="Vm_ConsoleHint" xml:space="preserve"><value>The VM's serial console: select text to copy it, right-click or Ctrl+V to paste.</value></data>
+  <data name="Console_Title" xml:space="preserve"><value>{0} — console</value></data>
+  <data name="Console_Copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="Console_CopyHint" xml:space="preserve"><value>Copy the selected text (also Ctrl+C with a selection, Ctrl+Shift+C, right click)</value></data>
+  <data name="Console_Paste" xml:space="preserve"><value>Paste</value></data>
+  <data name="Console_PasteHint" xml:space="preserve"><value>Paste text from the clipboard (also Ctrl+V, Ctrl+Shift+V, right click without a selection)</value></data>
+  <data name="Console_CopyAll" xml:space="preserve"><value>Copy all output</value></data>
+  <data name="Console_Clear" xml:space="preserve"><value>Clear the window</value></data>
+  <data name="Console_OpenLog" xml:space="preserve"><value>Open console.log (the whole output of this run)</value></data>
+  <data name="Console_FontSmaller" xml:space="preserve"><value>Smaller font (Ctrl+Minus)</value></data>
+  <data name="Console_FontLarger" xml:space="preserve"><value>Larger font (Ctrl+Plus)</value></data>
+  <data name="Console_Connecting" xml:space="preserve"><value>Connecting to QEMU…</value></data>
+  <data name="Console_Connected" xml:space="preserve"><value>Connected: {0}</value></data>
+  <data name="Console_Disconnected" xml:space="preserve"><value>Not connected: the VM has stopped</value></data>
+  <data name="Console_NoWebView2" xml:space="preserve"><value>The terminal needs the Microsoft Edge WebView2 Runtime (go.microsoft.com/fwlink/p/?LinkId=2124703); a plain text console is shown instead. {0}</value></data>
   <data name="Vm_Delete" xml:space="preserve"><value>Delete</value></data>
   <data name="Vm_StopTitle" xml:space="preserve"><value>Force the VM off?</value></data>
   <data name="Vm_StopMessage" xml:space="preserve"><value>"{0}" will stop at once, like pulling the power plug. Unsaved data in the guest is lost.</value></data>
@@ -108,6 +124,7 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Problem_BadExtraArguments" xml:space="preserve"><value>A quote is not closed in the extra arguments: {0}</value></data>
   <data name="Problem_NoBootDevice" xml:space="preserve"><value>No disk, CD-ROM or kernel: the VM has nothing to boot from.</value></data>
   <data name="Problem_ZynqSingleCore" xml:space="preserve"><value>Zynq (xilinx-zynq-a9) boots a kernel on one core only, so QEMU gets 1 core instead of {0}.</value></data>
+  <data name="Problem_ConsoleSerialTaken" xml:space="preserve"><value>The extra arguments set up the serial ports (-serial) without "vc", so the built-in console is not connected.</value></data>
   <data name="Problem_UnknownArchitecture" xml:space="preserve"><value>Architecture "{0}" is not defined. Add it on the Architectures page.</value></data>
   <data name="Editor_NewTitle" xml:space="preserve"><value>New virtual machine</value></data>
   <data name="Editor_EditTitle" xml:space="preserve"><value>{0}: settings</value></data>
@@ -166,12 +183,18 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Display_Gtk" xml:space="preserve"><value>GTK window</value></data>
   <data name="Display_Sdl" xml:space="preserve"><value>SDL window</value></data>
   <data name="Display_None" xml:space="preserve"><value>No window (headless)</value></data>
+  <data name="SerialConsole_QemuWindow" xml:space="preserve"><value>In the QEMU window</value></data>
+  <data name="SerialConsole_Builtin" xml:space="preserve"><value>Console window of the program</value></data>
   <data name="Editor_Video" xml:space="preserve"><value>Video card</value></data>
   <data name="Editor_VideoHint" xml:space="preserve"><value>"none" for boards with their own display or for serial-only guests.</value></data>
   <data name="Editor_UsbTablet" xml:space="preserve"><value>USB tablet</value></data>
   <data name="Editor_UsbTabletHint" xml:space="preserve"><value>The mouse follows the host cursor without capture.</value></data>
   <data name="Editor_RtcLocalTime" xml:space="preserve"><value>Clock in local time</value></data>
   <data name="Editor_RtcLocalTimeHint" xml:space="preserve"><value>Windows guests expect it; Linux guests use UTC.</value></data>
+  <data name="Editor_SerialConsole" xml:space="preserve"><value>Serial console</value></data>
+  <data name="Editor_SerialConsoleHint" xml:space="preserve"><value>The program's console window can copy and paste text and keeps the whole output (console.log in the VM folder). It opens when the VM starts and from the Console button.</value></data>
+  <data name="Editor_ConsolePort" xml:space="preserve"><value>Console serial port</value></data>
+  <data name="Editor_ConsolePortHint" xml:space="preserve"><value>QEMU's serial0, serial1…: on Zynq 0 = UART0, 1 = UART1 (the console of most boards).</value></data>
   <data name="Editor_Advanced" xml:space="preserve"><value>Advanced</value></data>
   <data name="Editor_ExtraArgs" xml:space="preserve"><value>Extra QEMU arguments</value></data>
   <data name="Editor_ExtraArgsHint" xml:space="preserve"><value>Appended as is, e.g. -device virtio-rng-pci -serial stdio</value></data>
@@ -199,10 +222,10 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Sd_OverlayFailed" xml:space="preserve"><value>qemu-img could not create the VM's SD card: {0}</value></data>
   <data name="Sd_Failed" xml:space="preserve"><value>Could not read the image: {0}</value></data>
   <data name="Sd_Started" xml:space="preserve"><value>"{0}" is created and started: kernel from {1}, device tree from {2}, console on {3}.</value></data>
-  <data name="Sd_ConsoleBoth" xml:space="preserve"><value>UART0 and UART1 (View menu of the QEMU window)</value></data>
+  <data name="Sd_ConsoleBoth" xml:space="preserve"><value>UART1 (assumed)</value></data>
   <data name="Sd_Note_BootBinIgnored" xml:space="preserve"><value>BOOT.BIN is not used: QEMU has no BootROM, so Linux is started directly.</value></data>
   <data name="Sd_Note_ProgrammableLogic" xml:space="preserve"><value>FPGA (PL) devices of the device tree are not emulated.</value></data>
-  <data name="Sd_Note_ConsoleUnknown" xml:space="preserve"><value>The console UART is not known: both UARTs are in the View menu of the QEMU window.</value></data>
+  <data name="Sd_Note_ConsoleUnknown" xml:space="preserve"><value>The console UART is not known, so the console is connected to UART1. If the console stays empty, choose serial port 0 (UART0) in the VM settings.</value></data>
   <data name="Sd_Note_CardEnlarged" xml:space="preserve"><value>QEMU needs an SD card whose size is a power of two, so the VM's card is larger than the image; the extra space is empty.</value></data>
   <data name="Sd_Note_NotZynqDeviceTree" xml:space="preserve"><value>The device tree does not look like Zynq-7000; the VM may not start.</value></data>
   <data name="Sd_Note_PhyAddressMoved" xml:space="preserve"><value>The Ethernet PHY in the device tree was moved to address 7, where QEMU emulates it (the copy is changed, not the image).</value></data>

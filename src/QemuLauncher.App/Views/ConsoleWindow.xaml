@@ -1,0 +1,88 @@
+<ui:FluentWindow
+    x:Class="QemuLauncher.App.Views.ConsoleWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="clr-namespace:QemuLauncher.App.Localization"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+    Width="960"
+    Height="600"
+    MinWidth="480"
+    MinHeight="300"
+    ExtendsContentIntoTitleBar="True"
+    Icon="pack://application:,,,/Assets/app.ico"
+    WindowBackdropType="Mica"
+    WindowCornerPreference="Round"
+    WindowStartupLocation="CenterScreen">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar x:Name="TitleBar" Grid.Row="0">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/app.png" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
+
+        <Grid Grid.Row="1" Margin="8,0,8,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <WrapPanel>
+                <ui:Button Margin="0,0,4,0" Click="OnCopy" Content="{loc:Tr Console_Copy}" Icon="{ui:SymbolIcon Copy24}" ToolTip="{loc:Tr Console_CopyHint}" />
+                <ui:Button Margin="0,0,4,0" Click="OnPaste" Content="{loc:Tr Console_Paste}" Icon="{ui:SymbolIcon ClipboardPaste24}" ToolTip="{loc:Tr Console_PasteHint}" />
+                <ui:Button Margin="0,0,4,0" Click="OnCopyAll" Icon="{ui:SymbolIcon DocumentCopy24}" ToolTip="{loc:Tr Console_CopyAll}" />
+                <ui:Button Margin="0,0,4,0" Click="OnClear" Icon="{ui:SymbolIcon Eraser24}" ToolTip="{loc:Tr Console_Clear}" />
+                <ui:Button Margin="0,0,4,0" Click="OnOpenLog" Icon="{ui:SymbolIcon DocumentText24}" ToolTip="{loc:Tr Console_OpenLog}" />
+                <ui:Button Margin="0,0,4,0" Click="OnFontSmaller" Icon="{ui:SymbolIcon TextFontSize24}" Content="−" ToolTip="{loc:Tr Console_FontSmaller}" />
+                <ui:Button Margin="0,0,4,0" Click="OnFontLarger" Icon="{ui:SymbolIcon TextFontSize24}" Content="+" ToolTip="{loc:Tr Console_FontLarger}" />
+            </WrapPanel>
+            <TextBlock
+                x:Name="Status"
+                Grid.Column="1"
+                Margin="12,0,4,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <Border Grid.Row="2" Background="#0C0C0C">
+            <Grid>
+                <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#0C0C0C" />
+
+                <!-- Without the WebView2 runtime: plain text (escape sequences removed) and an input line. -->
+                <Grid x:Name="Fallback" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="FallbackNote" Margin="8,6" Foreground="#F9F1A5" TextWrapping="Wrap" />
+                    <TextBox
+                        x:Name="FallbackOutput"
+                        Grid.Row="1"
+                        Background="#0C0C0C"
+                        BorderThickness="0"
+                        FontFamily="Cascadia Mono, Consolas"
+                        FontSize="14"
+                        Foreground="#CCCCCC"
+                        HorizontalScrollBarVisibility="Auto"
+                        IsReadOnly="True"
+                        VerticalScrollBarVisibility="Auto" />
+                    <TextBox
+                        x:Name="FallbackInput"
+                        Grid.Row="2"
+                        Margin="4"
+                        FontFamily="Cascadia Mono, Consolas"
+                        KeyDown="OnFallbackKeyDown" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

@@ -239,6 +239,22 @@
                     </Grid>
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_SerialConsole}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox DisplayMemberPath="Text" ItemsSource="{Binding ConsoleOptions}" SelectedItem="{Binding SelectedConsole}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_SerialConsoleHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8" Visibility="{Binding IsBuiltinConsole, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_ConsolePort}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox ItemsSource="{Binding ConsolePorts}" SelectedItem="{Binding ConsoleSerialPort}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_ConsolePortHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Video}" />
                         <Grid Grid.Column="1">
                             <ComboBox IsEditable="True" ItemsSource="{Binding VideoDeviceOptions}" Text="{Binding VideoDevice, UpdateSourceTrigger=PropertyChanged}" />

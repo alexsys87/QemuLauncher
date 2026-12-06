@@ -215,4 +215,37 @@ public sealed class QemuCommandBuilderTests
         Has(cmd, "-device | scsi-hd,drive=disk1,bus=scsi0.0,bootindex=1");
         Has(cmd, "-device | usb-storage,drive=disk2,bus=xhci.0,bootindex=2");
     }
+
+    [Fact]
+    public void Builtin_console_is_a_tcp_serial_port_on_the_chosen_uart()
+    {
+        var vm = new VmConfig { Name = "Board", ArchitectureId = "arm", SerialConsole = SerialConsoleMode.Builtin, ConsoleSerialPort = 1 };
+        var args = QemuCommandBuilder.Build(vm, Arch("arm"), null, "C:\\VMs\\Board", qmpPort: 4444, consolePort: 4555).Arguments;
+        Assert.True(args.TakeLast(4).SequenceEqual(["-serial", "null", "-serial", "tcp:127.0.0.1:4555,server=on,wait=on,nodelay=on"]));
+
+        // Preview without a port.
+        vm.ConsoleSerialPort = 0;
+        Assert.EndsWith("-serial tcp:127.0.0.1:PORT,server=on,wait=on,nodelay=on", QemuCommandBuilder.Build(vm, Arch("arm"), null, "C:\\VMs\\Board").ToCommandLine());
+
+        // The QEMU window (default): no -serial at all.
+        vm.SerialConsole = SerialConsoleMode.QemuWindow;
+        Assert.DoesNotContain("-serial", QemuCommandBuilder.Build(vm, Arch("arm"), null, "C:\\VMs\\Board", consolePort: 4555).Arguments);
+    }
+
+    [Fact]
+    public void Builtin_console_takes_the_vc_port_of_older_extra_arguments()
+    {
+        // VMs made by earlier versions keep "-serial null -serial vc" in their extra arguments.
+        var vm = new VmConfig { Name = "Zynq", ArchitectureId = "arm", SerialConsole = SerialConsoleMode.Builtin, ExtraArguments = "-serial null -serial vc" };
+        var cmd = QemuCommandBuilder.Build(vm, Arch("arm"), null, "C:\\VMs\\Zynq", consolePort: 4555);
+        Assert.True(cmd.Arguments.TakeLast(4).SequenceEqual(["-serial", "null", "-serial", "tcp:127.0.0.1:4555,server=on,wait=on,nodelay=on"]));
+        Assert.Equal(2, cmd.Arguments.Count(a => a == "-serial"));
+        Assert.DoesNotContain(cmd.Problems, p => p.Kind == ProblemKind.ConsoleSerialTaken);
+
+        // Serial ports set up otherwise: left alone, with a warning.
+        vm.ExtraArguments = "-serial stdio";
+        cmd = QemuCommandBuilder.Build(vm, Arch("arm"), null, "C:\\VMs\\Zynq", consolePort: 4555);
+        Assert.DoesNotContain(cmd.Arguments, a => a.StartsWith("tcp:", StringComparison.Ordinal));
+        Assert.False(Assert.Single(cmd.Problems, p => p.Kind == ProblemKind.ConsoleSerialTaken).IsError);
+    }
 }

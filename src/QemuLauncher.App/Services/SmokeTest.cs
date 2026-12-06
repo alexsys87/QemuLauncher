@@ -1,4 +1,7 @@
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using QemuLauncher.App.ViewModels;
 using QemuLauncher.App.Views;
 using QemuLauncher.App.Views.Pages;
@@ -17,6 +20,54 @@ public static class SmokeTest
     private static readonly Type[] Pages = [typeof(HomePage), typeof(VmEditorPage), typeof(ArchitecturesPage), typeof(QemuPage), typeof(SettingsPage), typeof(HomePage)];
 
     public static string LogPath => Path.Combine(SettingsService.DataFolder, "smoke.log");
+
+    /// <summary>
+    /// The console window against a stand-in for QEMU's TCP serial port: guest output (colours, Cyrillic)
+    /// appears in the terminal, typed text reaches the guest.
+    /// </summary>
+    private static async Task ConsoleWindowAsync(Action<string> step)
+    {
+        var qemu = new TcpListener(IPAddress.Loopback, 0);
+        qemu.Start();
+        using var console = new Core.Qemu.SerialConsole(((IPEndPoint)qemu.LocalEndpoint).Port, Path.Combine(SettingsService.DataFolder, "smoke-console.log"));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var run = console.RunAsync(() => true, cts.Token);
+        using var guest = await qemu.AcceptTcpClientAsync(cts.Token);
+        var stream = guest.GetStream();
+        await stream.WriteAsync(Encoding.UTF8.GetBytes("U-Boot\r\n\u001b[32mOK\u001b[0m Привет\r\n"), cts.Token);
+
+        var window = new ConsoleWindow("Smoke", "serial1", console, null);
+        window.Show();
+        try
+        {
+            string? text = null;
+            while (text?.Contains("OK Привет", StringComparison.Ordinal) != true)
+            {
+                await Task.Delay(200, cts.Token);
+                text = await window.AllTextAsync();
+            }
+
+            step("console output: " + text.Replace("\n", " | ", StringComparison.Ordinal));
+            await stream.WriteAsync("login: "u8.ToArray(), cts.Token);
+            await window.TypeAsync("root\r");
+            var typed = new byte[5];
+            await stream.ReadExactlyAsync(typed, cts.Token);
+            if (Encoding.ASCII.GetString(typed) != "root\r")
+            {
+                throw new InvalidOperationException("Console input: " + Encoding.ASCII.GetString(typed));
+            }
+
+            step("console input reached the guest");
+        }
+        finally
+        {
+            window.Close();
+            guest.Close();
+            qemu.Stop();
+            await cts.CancelAsync();
+            await run;
+        }
+    }
 
     public static async Task<int> RunAsync(MainWindow window, AppearanceService appearance, VmEditorPageViewModel editor, QemuService qemu)
     {
@@ -49,6 +100,8 @@ public static class SmokeTest
             }
 
             window.ShowPage(typeof(HomePage));
+
+            await ConsoleWindowAsync(Step);
 
             foreach (var language in new[] { LanguageMode.English, LanguageMode.Russian })
             {

@@ -26,6 +26,9 @@ public sealed class VmProcess : IDisposable
         StartTime = DateTimeOffset.Now;
     }
 
+    /// <summary>The guest's serial console when the VM uses the built-in console, else null.</summary>
+    public SerialConsole? Console { get; private set; }
+
     /// <summary>Raised on a thread-pool thread after QEMU has exited and its output is read.</summary>
     public event EventHandler? Exited;
 
@@ -68,9 +71,11 @@ public sealed class VmProcess : IDisposable
 
     /// <summary>
     /// Copies the UEFI variable template on first start, then starts QEMU. <paramref name="command"/> must
-    /// have been built with <paramref name="qmpPort"/>.
+    /// have been built with <paramref name="qmpPort"/> (and <paramref name="consolePort"/> for the built-in
+    /// console: QEMU waits until the program connects to it, which happens right after the start; the
+    /// console output is also written to <paramref name="consoleLogPath"/>).
     /// </summary>
-    public static VmProcess Start(QemuCommand command, int qmpPort, string? logPath)
+    public static VmProcess Start(QemuCommand command, int qmpPort, string? logPath, int? consolePort = null, string? consoleLogPath = null)
     {
         ArgumentNullException.ThrowIfNull(command);
         if (command.UefiVarsPath is { } vars && !File.Exists(vars) && command.UefiVarsTemplate is { } template && File.Exists(template))
@@ -126,6 +131,12 @@ public sealed class VmProcess : IDisposable
 
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+        if (consolePort is { } port)
+        {
+            vm.Console = new SerialConsole(port, consoleLogPath);
+            _ = vm.Console.RunAsync(() => !vm.HasExitedSafe);
+        }
+
         return vm;
     }
 
@@ -179,8 +190,24 @@ public sealed class VmProcess : IDisposable
         }
     }
 
+    private bool HasExitedSafe
+    {
+        get
+        {
+            try
+            {
+                return _process.HasExited;
+            }
+            catch (InvalidOperationException)
+            {
+                return true;
+            }
+        }
+    }
+
     public void Dispose()
     {
+        Console?.Dispose();
         _qmp?.Dispose();
         _process.Dispose();
         lock (_sync)

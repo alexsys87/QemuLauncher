@@ -19,6 +19,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
     private readonly DialogService _dialogs;
     private readonly Navigator _navigator;
     private readonly VmEditorPageViewModel _editor;
+    private readonly ConsoleWindowService _consoles;
 
     [ObservableProperty]
     private string? _message;
@@ -27,8 +28,9 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
     [NotifyCanExecuteChangedFor(nameof(RunSdImageCommand))]
     private bool _isImporting;
 
-    public HomePageViewModel(VmManager manager, DialogService dialogs, Navigator navigator, VmEditorPageViewModel editor)
+    public HomePageViewModel(VmManager manager, DialogService dialogs, Navigator navigator, VmEditorPageViewModel editor, ConsoleWindowService consoles)
     {
+        _consoles = consoles;
         _manager = manager;
         _dialogs = dialogs;
         _navigator = navigator;
@@ -80,6 +82,16 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
 
         _editor.Load(item.Vm, item.IsRunning);
         _navigator.Show(typeof(VmEditorPage));
+    }
+
+    /// <summary>Opens (or brings forward) the console window of a running VM.</summary>
+    [RelayCommand]
+    private void OpenConsole(VmItemViewModel? item)
+    {
+        if (item is not null)
+        {
+            _consoles.Open(item);
+        }
     }
 
     [RelayCommand]

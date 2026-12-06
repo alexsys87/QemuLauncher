@@ -84,6 +84,22 @@
   <data name="Vm_Edit" xml:space="preserve"><value>Настройки машины</value></data>
   <data name="Vm_CopyCommand" xml:space="preserve"><value>Скопировать командную строку QEMU</value></data>
   <data name="Vm_OpenFolder" xml:space="preserve"><value>Открыть папку машины</value></data>
+  <data name="Vm_Console" xml:space="preserve"><value>Консоль</value></data>
+  <data name="Vm_ConsoleHint" xml:space="preserve"><value>Последовательная консоль машины: выделите текст, чтобы скопировать, правый щелчок или Ctrl+V — вставить.</value></data>
+  <data name="Console_Title" xml:space="preserve"><value>{0} — консоль</value></data>
+  <data name="Console_Copy" xml:space="preserve"><value>Копировать</value></data>
+  <data name="Console_CopyHint" xml:space="preserve"><value>Скопировать выделенный текст (также Ctrl+C при выделении, Ctrl+Shift+C, правый щелчок)</value></data>
+  <data name="Console_Paste" xml:space="preserve"><value>Вставить</value></data>
+  <data name="Console_PasteHint" xml:space="preserve"><value>Вставить текст из буфера обмена (также Ctrl+V, Ctrl+Shift+V, правый щелчок без выделения)</value></data>
+  <data name="Console_CopyAll" xml:space="preserve"><value>Скопировать весь вывод</value></data>
+  <data name="Console_Clear" xml:space="preserve"><value>Очистить окно</value></data>
+  <data name="Console_OpenLog" xml:space="preserve"><value>Открыть console.log (весь вывод этого запуска)</value></data>
+  <data name="Console_FontSmaller" xml:space="preserve"><value>Шрифт меньше (Ctrl+минус)</value></data>
+  <data name="Console_FontLarger" xml:space="preserve"><value>Шрифт больше (Ctrl+плюс)</value></data>
+  <data name="Console_Connecting" xml:space="preserve"><value>Подключение к QEMU…</value></data>
+  <data name="Console_Connected" xml:space="preserve"><value>Подключено: {0}</value></data>
+  <data name="Console_Disconnected" xml:space="preserve"><value>Нет соединения: машина остановлена</value></data>
+  <data name="Console_NoWebView2" xml:space="preserve"><value>Для терминала нужен Microsoft Edge WebView2 Runtime (go.microsoft.com/fwlink/p/?LinkId=2124703); вместо него показана простая текстовая консоль. {0}</value></data>
   <data name="Vm_Delete" xml:space="preserve"><value>Удалить</value></data>
   <data name="Vm_StopTitle" xml:space="preserve"><value>Выключить машину принудительно?</value></data>
   <data name="Vm_StopMessage" xml:space="preserve"><value>«{0}» остановится сразу, как при отключении питания. Несохранённые данные в гостевой системе пропадут.</value></data>
@@ -108,6 +124,7 @@
   <data name="Problem_BadExtraArguments" xml:space="preserve"><value>В дополнительных аргументах не закрыта кавычка: {0}</value></data>
   <data name="Problem_NoBootDevice" xml:space="preserve"><value>Нет ни диска, ни CD-ROM, ни ядра: машине не с чего загрузиться.</value></data>
   <data name="Problem_ZynqSingleCore" xml:space="preserve"><value>Zynq (xilinx-zynq-a9) запускает ядро только на одном процессоре, поэтому QEMU получит 1 ядро вместо {0}.</value></data>
+  <data name="Problem_ConsoleSerialTaken" xml:space="preserve"><value>В доп. аргументах заданы последовательные порты (-serial) без «vc», поэтому встроенная консоль не подключена.</value></data>
   <data name="Problem_UnknownArchitecture" xml:space="preserve"><value>Архитектура «{0}» не описана. Добавьте её на странице «Архитектуры».</value></data>
   <data name="Editor_NewTitle" xml:space="preserve"><value>Новая виртуальная машина</value></data>
   <data name="Editor_EditTitle" xml:space="preserve"><value>{0}: настройки</value></data>
@@ -166,12 +183,18 @@
   <data name="Display_Gtk" xml:space="preserve"><value>Окно GTK</value></data>
   <data name="Display_Sdl" xml:space="preserve"><value>Окно SDL</value></data>
   <data name="Display_None" xml:space="preserve"><value>Без окна (headless)</value></data>
+  <data name="SerialConsole_QemuWindow" xml:space="preserve"><value>В окне QEMU</value></data>
+  <data name="SerialConsole_Builtin" xml:space="preserve"><value>Окно консоли программы</value></data>
   <data name="Editor_Video" xml:space="preserve"><value>Видеокарта</value></data>
   <data name="Editor_VideoHint" xml:space="preserve"><value>«none» для плат со своим дисплеем или гостей только с последовательной консолью.</value></data>
   <data name="Editor_UsbTablet" xml:space="preserve"><value>USB-планшет</value></data>
   <data name="Editor_UsbTabletHint" xml:space="preserve"><value>Мышь следует за курсором хоста без захвата.</value></data>
   <data name="Editor_RtcLocalTime" xml:space="preserve"><value>Часы в местном времени</value></data>
   <data name="Editor_RtcLocalTimeHint" xml:space="preserve"><value>Нужно для Windows; Linux обычно использует UTC.</value></data>
+  <data name="Editor_SerialConsole" xml:space="preserve"><value>Последовательная консоль</value></data>
+  <data name="Editor_SerialConsoleHint" xml:space="preserve"><value>Окно консоли программы умеет копировать и вставлять текст и хранит весь вывод (console.log в папке машины). Оно открывается при запуске машины и кнопкой «Консоль».</value></data>
+  <data name="Editor_ConsolePort" xml:space="preserve"><value>Порт консоли</value></data>
+  <data name="Editor_ConsolePortHint" xml:space="preserve"><value>serial0, serial1… в QEMU: на Zynq 0 = UART0, 1 = UART1 (консоль большинства плат).</value></data>
   <data name="Editor_Advanced" xml:space="preserve"><value>Дополнительно</value></data>
   <data name="Editor_ExtraArgs" xml:space="preserve"><value>Доп. аргументы QEMU</value></data>
   <data name="Editor_ExtraArgsHint" xml:space="preserve"><value>Добавляются как есть, например -device virtio-rng-pci -serial stdio</value></data>
@@ -199,10 +222,10 @@
   <data name="Sd_OverlayFailed" xml:space="preserve"><value>qemu-img не смог создать SD-карту машины: {0}</value></data>
   <data name="Sd_Failed" xml:space="preserve"><value>Не удалось прочитать образ: {0}</value></data>
   <data name="Sd_Started" xml:space="preserve"><value>Машина «{0}» создана и запущена: ядро из {1}, дерево устройств из {2}, консоль на {3}.</value></data>
-  <data name="Sd_ConsoleBoth" xml:space="preserve"><value>UART0 и UART1 (меню View окна QEMU)</value></data>
+  <data name="Sd_ConsoleBoth" xml:space="preserve"><value>UART1 (предположительно)</value></data>
   <data name="Sd_Note_BootBinIgnored" xml:space="preserve"><value>BOOT.BIN не используется: у QEMU нет BootROM, поэтому Linux запускается напрямую.</value></data>
   <data name="Sd_Note_ProgrammableLogic" xml:space="preserve"><value>Устройства FPGA (PL) из дерева устройств не эмулируются.</value></data>
-  <data name="Sd_Note_ConsoleUnknown" xml:space="preserve"><value>Неизвестно, на каком UART консоль: оба UART есть в меню View окна QEMU.</value></data>
+  <data name="Sd_Note_ConsoleUnknown" xml:space="preserve"><value>Неизвестно, на каком UART консоль, поэтому консоль подключена к UART1. Если консоль пустая, выберите в настройках машины последовательный порт 0 (UART0).</value></data>
   <data name="Sd_Note_CardEnlarged" xml:space="preserve"><value>QEMU нужна SD-карта размером со степень двойки, поэтому карта машины больше образа; лишнее место пустое.</value></data>
   <data name="Sd_Note_NotZynqDeviceTree" xml:space="preserve"><value>Дерево устройств не похоже на Zynq-7000; машина может не запуститься.</value></data>
   <data name="Sd_Note_PhyAddressMoved" xml:space="preserve"><value>PHY Ethernet в дереве устройств перенесён на адрес 7, где его эмулирует QEMU (изменена копия, а не образ).</value></data>

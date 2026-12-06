@@ -1,0 +1,170 @@
+name: qemu-portable
+
+# Reserve source of QEMU for Windows: repackages MSYS2's QEMU (built by MSYS2's own CI from the
+# upstream release) into self-contained zip files and publishes them in the release tagged
+# "qemu-portable". QemuLauncher downloads them from the QEMU page ("GitHub Releases (portable zip)").
+#
+# The tag has no version digits on purpose: the application's updater ignores it, so these
+# zips are never offered as an update of QemuLauncher itself. The release is a pre-release so it
+# never becomes the repository's "latest" release.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 1 * *'   # monthly: picks up new QEMU releases from MSYS2
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: QEMU portable / ${{ matrix.host }}
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.host == 'arm64' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: win64
+            runner: windows-latest
+            msystem: UCRT64
+            prefix: mingw-w64-ucrt-x86_64
+            root: ucrt64
+          - host: arm64
+            runner: windows-11-arm
+            msystem: CLANGARM64
+            prefix: mingw-w64-clang-aarch64
+            root: clangarm64
+    defaults:
+      run:
+        shell: msys2 {0}
+    outputs:
+      version: ${{ steps.collect.outputs.version }}
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: >-
+            ${{ matrix.prefix }}-qemu
+            ${{ matrix.prefix }}-qemu-image-util
+            zip
+
+      - name: Collect QEMU, its DLLs and data files
+        id: collect
+        run: |
+          set -euo pipefail
+          root=/${{ matrix.root }}
+          full=$(pacman -Q ${{ matrix.prefix }}-qemu | awk '{print $2}')
+          version=${full#*:}; version=${version%-*}
+          out="$PWD/out/qemu-$version"
+          mkdir -p "$out/bin" "$out/share"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "QEMU $full"
+
+          cp "$root"/bin/qemu-*.exe "$out/bin/"
+          # Data: firmware (edk2-*.fd), ROMs, keymaps. QEMU finds them as <exe>\..\share\qemu.
+          cp -r "$root/share/qemu" "$out/share/"
+          # Firmware may be shipped compressed; QEMU needs it unpacked for -drive if=pflash.
+          find "$out/share/qemu" -name 'edk2-*.fd.bz2' -exec bunzip2 -f {} \; || true
+          # Loadable modules (UI, audio, devices) when the build uses them.
+          if [ -d "$root/lib/qemu" ]; then mkdir -p "$out/lib"; cp -r "$root/lib/qemu" "$out/lib/"; fi
+          # GTK window: schemas, icons and pixbuf loaders are looked up relative to the exe.
+          mkdir -p "$out/share/glib-2.0" "$out/share/icons" "$out/lib"
+          if [ -d "$root/share/glib-2.0/schemas" ]; then cp -r "$root/share/glib-2.0/schemas" "$out/share/glib-2.0/"; fi
+          for theme in hicolor Adwaita; do
+            if [ -d "$root/share/icons/$theme" ]; then cp -r "$root/share/icons/$theme" "$out/share/icons/"; fi
+          done
+          if [ -d "$root/lib/gdk-pixbuf-2.0" ]; then cp -r "$root/lib/gdk-pixbuf-2.0" "$out/lib/"; fi
+
+          # Every DLL the executables and modules load (ldd lists dependencies transitively).
+          # ldd fails on files that are not PE images: do not let that stop the step.
+          set +o pipefail
+          find "$out" \( -name '*.exe' -o -name '*.dll' \) -print0 \
+            | xargs -0 -n1 ldd 2>/dev/null \
+            | awk '{print $3}' | { grep -i "^$root/" || true; } | sort -u \
+            | while read -r dll; do cp -n "$dll" "$out/bin/"; done
+          # The loaders and modules have their own dependencies, already in bin now; run once more for them.
+          find "$out/bin" -name '*.dll' -print0 | xargs -0 -n1 ldd 2>/dev/null \
+            | awk '{print $3}' | { grep -i "^$root/" || true; } | sort -u \
+            | while read -r dll; do cp -n "$dll" "$out/bin/"; done
+          set -o pipefail
+
+          cp "$root/share/licenses/qemu/"* "$out/" 2>/dev/null || true
+          cat > "$out/README.txt" <<EOF
+          QEMU $full for Windows (${{ matrix.host }}), repackaged from MSYS2 (${{ matrix.prefix }}-qemu).
+          Portable: unpack anywhere and run bin\\qemu-system-*.exe. Made by ${{ github.server_url }}/${{ github.repository }}.
+          EOF
+
+          zipname="qemu-$version-${{ matrix.host }}-portable.zip"
+          (cd out && zip -qr9 "../$zipname" "qemu-$version")
+          sha256sum "$zipname" | sed 's/ \*/  /' > "$zipname.sha256"
+          ls -la "$zipname"* ; du -sh out
+
+      # Outside MSYS2 (plain PowerShell, no MSYS2 on PATH): proves the zip has every DLL it needs.
+      - name: Test the zip on a clean PATH
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem *-portable.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath test
+          $bin = (Get-ChildItem test -Directory | Select-Object -First 1).FullName + '\bin'
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          foreach ($exe in 'qemu-system-x86_64', 'qemu-system-aarch64', 'qemu-system-arm', 'qemu-img') {
+            & "$bin\$exe.exe" --version
+            if ($LASTEXITCODE -ne 0) { throw "$exe --version failed ($LASTEXITCODE)" }
+          }
+          & "$bin\qemu-img.exe" create -f qcow2 test.qcow2 1G
+          if ($LASTEXITCODE -ne 0) { throw 'qemu-img create failed' }
+
+          # AArch64 "virt" with UEFI, as QemuLauncher starts it: must keep running for 15 s.
+          $share = (Resolve-Path "$bin\..\share\qemu").Path
+          Copy-Item "$share\edk2-arm-vars.fd" vars.fd
+          $qemuArgs = @('-machine', 'virt', '-cpu', 'max', '-m', '512M', '-accel', 'tcg', '-display', 'none',
+            '-drive', "if=pflash,format=raw,unit=0,readonly=on,file=$share\edk2-aarch64-code.fd",
+            '-drive', 'if=pflash,format=raw,unit=1,file=vars.fd',
+            '-drive', 'if=none,id=disk0,format=qcow2,file=test.qcow2', '-device', 'virtio-blk-pci,drive=disk0',
+            '-serial', 'file:serial.log', '-qmp', 'tcp:127.0.0.1:4444,server=on,wait=off')
+          $p = Start-Process "$bin\qemu-system-aarch64.exe" -ArgumentList $qemuArgs -PassThru -RedirectStandardError err.log
+          Start-Sleep 15
+          if ($p.HasExited) { Get-Content err.log; throw "qemu-system-aarch64 exited with $($p.ExitCode)" }
+          Stop-Process $p -Force
+          Write-Host "Serial output (first lines):"; Get-Content serial.log -TotalCount 20 -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: qemu-portable-${{ matrix.host }}
+          path: |
+            *-portable.zip
+            *-portable.zip.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: qemu-portable-*
+          merge-multiple: true
+          path: dist
+
+      - name: Publish to the qemu-portable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ls -la dist
+          [ -n "$(ls dist/*.zip 2>/dev/null)" ] || { echo "Nothing was built"; exit 1; }
+          notes="Portable QEMU for Windows, repackaged from MSYS2 by the qemu-portable workflow. Used by QemuLauncher (QEMU page → GitHub Releases). Built $(date -u +%Y-%m-%d)."
+          if ! gh release view qemu-portable >/dev/null 2>&1; then
+            gh release create qemu-portable --target "$GITHUB_SHA" --prerelease --title "QEMU portable builds" --notes "$notes"
+          else
+            gh release edit qemu-portable --notes "$notes"
+          fi
+          # Replace files of older versions with the new ones.
+          for old in $(gh release view qemu-portable --json assets --jq '.assets[].name'); do
+            [ -e "dist/$old" ] || gh release delete-asset qemu-portable "$old" --yes
+          done
+          gh release upload qemu-portable dist/* --clobber

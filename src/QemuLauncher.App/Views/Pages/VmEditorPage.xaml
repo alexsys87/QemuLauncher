@@ -1,0 +1,322 @@
+<Page
+    x:Class="QemuLauncher.App.Views.Pages.VmEditorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="clr-namespace:QemuLauncher.App.Localization"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    ScrollViewer.CanContentScroll="False">
+    <!-- Generated layout; edit freely. One card per group of VM settings, live command preview at the end. -->
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,16,32,32" MaxWidth="1000">
+            <TextBlock Margin="0,0,0,16" FontSize="26" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+
+            <ui:InfoBar
+                Margin="0,0,0,12"
+                IsClosable="False"
+                IsOpen="True"
+                Message="{loc:Tr Editor_RunningNote}"
+                Severity="Informational"
+                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_General}" />
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Name}" />
+                        <Grid Grid.Column="1">
+                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Architecture}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox DisplayMemberPath="DisplayName" ItemsSource="{Binding Architectures}" SelectedItem="{Binding SelectedArchitecture}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_ArchitectureHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Machine}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox IsEditable="True" ItemsSource="{Binding MachineOptions}" Text="{Binding Machine, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Cpu}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox IsEditable="True" ItemsSource="{Binding CpuOptions}" Text="{Binding Cpu, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_CpuHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Accelerator}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox IsEditable="True" ItemsSource="{Binding AcceleratorOptions}" Text="{Binding Accelerator, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_AcceleratorHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Memory}" />
+                        <Grid Grid.Column="1">
+                            <ui:NumberBox HorizontalAlignment="Left" MinWidth="200" Maximum="1048576" MaxDecimalPlaces="0" Minimum="16" SmallChange="256" Value="{Binding MemoryMb, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Cores}" />
+                        <Grid Grid.Column="1">
+                            <ui:NumberBox HorizontalAlignment="Left" MinWidth="200" Maximum="512" MaxDecimalPlaces="0" Minimum="1" SmallChange="1" Value="{Binding Cores, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Grid>
+                    <ui:Button HorizontalAlignment="Left" Command="{Binding QueryQemuCommand}" Content="{loc:Tr Editor_QueryQemu}" Icon="{ui:SymbolIcon Search24}" />
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_FirmwareSection}" />
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Firmware}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox DisplayMemberPath="Text" ItemsSource="{Binding FirmwareOptions}" SelectedItem="{Binding SelectedFirmware}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_FirmwareHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8" Visibility="{Binding IsCustomFirmware, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_FirmwareFile}" />
+                        <Grid Grid.Column="1">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding FirmwarePath, UpdateSourceTrigger=PropertyChanged}" />
+                            <ui:Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding BrowseFirmwareCommand}" Content="{loc:Tr Editor_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_Disks}" />
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Disks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Path}" />
+                                    <ComboBox Grid.Column="1" Margin="8,0,0,0" ItemsSource="{Binding Formats, Mode=OneTime}" SelectedItem="{Binding Format}" />
+                                    <ComboBox Grid.Column="2" Margin="8,0,0,0" DisplayMemberPath="Text" ItemsSource="{Binding Buses, Mode=OneTime}" SelectedItem="{Binding Bus}" ToolTip="{loc:Tr Editor_DiskBusHint}" />
+                                    <ui:Button Grid.Column="3" Margin="8,0,0,0" Command="{Binding DataContext.RemoveDiskCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Icon="{ui:SymbolIcon Delete24}" ToolTip="{loc:Tr Editor_RemoveDisk}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Margin="0,0,0,8" Style="{StaticResource SecondaryText}" Text="{loc:Tr Editor_DisksHint}" />
+                    <WrapPanel>
+                        <ui:Button Margin="0,0,16,8" Command="{Binding AddDiskCommand}" Content="{loc:Tr Editor_AddDisk}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                        <TextBlock Margin="0,0,8,8" VerticalAlignment="Center" Text="{loc:Tr Editor_NewDiskSize}" />
+                        <ui:NumberBox Width="140" Margin="0,0,8,8" Maximum="65536" MaxDecimalPlaces="0" Minimum="1" SmallChange="8" Value="{Binding NewDiskSizeGb, UpdateSourceTrigger=PropertyChanged}" />
+                        <ComboBox Width="110" Margin="0,0,8,8" ItemsSource="{Binding DiskFormats, Mode=OneTime}" SelectedItem="{Binding NewDiskFormat}" />
+                        <ui:Button Margin="0,0,0,8" Appearance="Primary" Command="{Binding CreateDiskCommand}" Content="{loc:Tr Editor_CreateDisk}" Icon="{ui:SymbolIcon Add24}" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_Cdrom}" />
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Iso}" />
+                        <Grid Grid.Column="1">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding CdromPath, UpdateSourceTrigger=PropertyChanged}" />
+                            <ui:Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding BrowseCdromCommand}" Content="{loc:Tr Editor_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                            <ui:Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding ClearCdromCommand}" Icon="{ui:SymbolIcon Dismiss24}" ToolTip="{loc:Tr Editor_Eject}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_BootFromCdrom}" />
+                        <Grid Grid.Column="1">
+                            <ui:ToggleSwitch IsChecked="{Binding BootFromCdrom}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_BootFromCdromHint}" />
+                    </Grid>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_KernelSection}" />
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Margin="0,0,0,8" Style="{StaticResource SecondaryText}" Text="{loc:Tr Editor_KernelHint}" />
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Kernel}" />
+                        <Grid Grid.Column="1">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding KernelPath, UpdateSourceTrigger=PropertyChanged}" />
+                            <ui:Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding BrowseKernelCommand}" Content="{loc:Tr Editor_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Initrd}" />
+                        <Grid Grid.Column="1">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding InitrdPath, UpdateSourceTrigger=PropertyChanged}" />
+                            <ui:Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding BrowseInitrdCommand}" Content="{loc:Tr Editor_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Append}" />
+                        <Grid Grid.Column="1">
+                            <TextBox Text="{Binding KernelArguments, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Dtb}" />
+                        <Grid Grid.Column="1">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding DtbPath, UpdateSourceTrigger=PropertyChanged}" />
+                            <ui:Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding BrowseDtbCommand}" Content="{loc:Tr Editor_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_NetworkSection}" />
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Network}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox DisplayMemberPath="Text" ItemsSource="{Binding NetworkOptions}" SelectedItem="{Binding SelectedNetwork}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8" Visibility="{Binding HasNetwork, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Nic}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox IsEditable="True" ItemsSource="{Binding NetworkDeviceOptions}" Text="{Binding NetworkDevice, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8" Visibility="{Binding HasNetwork, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_PortForwards}" />
+                        <Grid Grid.Column="1">
+                            <TextBox Text="{Binding PortForwards, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_PortForwardsHint}" />
+                    </Grid>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_DisplaySection}" />
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Display}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox DisplayMemberPath="Text" ItemsSource="{Binding DisplayOptions}" SelectedItem="{Binding SelectedDisplay}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Video}" />
+                        <Grid Grid.Column="1">
+                            <ComboBox IsEditable="True" ItemsSource="{Binding VideoDeviceOptions}" Text="{Binding VideoDevice, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_VideoHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_UsbTablet}" />
+                        <Grid Grid.Column="1">
+                            <ui:ToggleSwitch IsChecked="{Binding UsbTablet}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_UsbTabletHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_RtcLocalTime}" />
+                        <Grid Grid.Column="1">
+                            <ui:ToggleSwitch IsChecked="{Binding RtcLocalTime}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_RtcLocalTimeHint}" />
+                    </Grid>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_Advanced}" />
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_ExtraArgs}" />
+                        <Grid Grid.Column="1">
+                            <TextBox Text="{Binding ExtraArguments, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_ExtraArgsHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Notes}" />
+                        <Grid Grid.Column="1">
+                            <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MinHeight="60" AcceptsReturn="True" TextWrapping="Wrap" />
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_Preview}" />
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBox
+                        MinHeight="80"
+                        FontFamily="Consolas"
+                        FontSize="12"
+                        IsReadOnly="True"
+                        Text="{Binding CommandPreview, Mode=OneWay}"
+                        TextWrapping="Wrap" />
+                    <ui:InfoBar
+                        Margin="0,8,0,0"
+                        IsClosable="False"
+                        IsOpen="True"
+                        Message="{Binding ProblemsText}"
+                        Severity="Warning"
+                        Visibility="{Binding ProblemsText, Converter={StaticResource NullToVisibility}}" />
+                    <ui:Button Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding CopyCommandCommand}" Content="{loc:Tr Editor_CopyCommand}" Icon="{ui:SymbolIcon Copy24}" />
+                </StackPanel>
+            </ui:Card>
+
+            <ProgressBar Margin="0,0,0,12" IsIndeterminate="True" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+            <ui:InfoBar
+                Margin="0,0,0,12"
+                IsOpen="True"
+                Message="{Binding Error}"
+                Severity="Error"
+                Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}" />
+            <WrapPanel>
+                <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding SaveCommand}" Content="{loc:Tr Editor_Save}" Icon="{ui:SymbolIcon Save24}" />
+                <ui:Button Command="{Binding CancelCommand}" Content="{loc:Tr Cancel}" Icon="{ui:SymbolIcon Dismiss24}" />
+            </WrapPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

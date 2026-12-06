@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App_Title" xml:space="preserve"><value>QEMU Launcher</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Error_Title" xml:space="preserve"><value>Error</value></data>
+  <data name="Nav_Home" xml:space="preserve"><value>Virtual machines</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Home_Header" xml:space="preserve"><value>Virtual machines</value></data>
+  <data name="Unit_B" xml:space="preserve"><value>B</value></data>
+  <data name="Unit_KB" xml:space="preserve"><value>KB</value></data>
+  <data name="Unit_MB" xml:space="preserve"><value>MB</value></data>
+  <data name="Unit_GB" xml:space="preserve"><value>GB</value></data>
+  <data name="Unit_TB" xml:space="preserve"><value>TB</value></data>
+  <data name="Settings_Header" xml:space="preserve"><value>Settings</value></data>
+  <data name="Settings_Appearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="Settings_Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="Settings_ThemeDescription" xml:space="preserve"><value>"System" follows the Windows setting</value></data>
+  <data name="Theme_System" xml:space="preserve"><value>System</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Settings_Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Settings_LanguageDescription" xml:space="preserve"><value>"System" uses the Windows display language</value></data>
+  <data name="Language_System" xml:space="preserve"><value>System</value></data>
+  <data name="Language_English" xml:space="preserve"><value>English</value></data>
+  <data name="Language_Russian" xml:space="preserve"><value>Русский</value></data>
+  <data name="Settings_About" xml:space="preserve"><value>About</value></data>
+  <data name="Settings_Version" xml:space="preserve"><value>Version {0} · .NET {1}</value></data>
+  <data name="Update_Section" xml:space="preserve"><value>Updates</value></data>
+  <data name="Update_Title" xml:space="preserve"><value>QemuLauncher updates</value></data>
+  <data name="Update_Check" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Update_Checking" xml:space="preserve"><value>Checking GitHub for a new version…</value></data>
+  <data name="Update_UpToDate" xml:space="preserve"><value>You have the latest version ({0}).</value></data>
+  <data name="Update_Available" xml:space="preserve"><value>Version {0} is available ({1}).</value></data>
+  <data name="Update_AvailableNoAsset" xml:space="preserve"><value>Version {0} is available, but it has no "{1}" file for this build. Open the release page to choose a file.</value></data>
+  <data name="Update_Prerelease" xml:space="preserve"><value>pre-release</value></data>
+  <data name="Update_CheckFailed" xml:space="preserve"><value>Could not check for updates: {0}</value></data>
+  <data name="Update_Download" xml:space="preserve"><value>Download</value></data>
+  <data name="Update_Downloading" xml:space="preserve"><value>Downloading {0}…</value></data>
+  <data name="Update_DownloadingProgress" xml:space="preserve"><value>Downloading {0}: {1} of {2}</value></data>
+  <data name="Update_DownloadFailed" xml:space="preserve"><value>Could not download the update: {0}</value></data>
+  <data name="Update_Cancelled" xml:space="preserve"><value>Cancelled.</value></data>
+  <data name="Update_DownloadedInstaller" xml:space="preserve"><value>The installer is downloaded and its SHA-256 checked: {0}</value></data>
+  <data name="Update_DownloadedArchive" xml:space="preserve"><value>The archive is downloaded and its SHA-256 checked: {0}
+Close QemuLauncher and unpack the archive over the current copy.</value></data>
+  <data name="Update_Install" xml:space="preserve"><value>Install</value></data>
+  <data name="Update_InstallConfirmTitle" xml:space="preserve"><value>Install the update?</value></data>
+  <data name="Update_InstallConfirmMessage" xml:space="preserve"><value>QemuLauncher will close and the installer of the new version will start.</value></data>
+  <data name="Update_ShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
+  <data name="Update_ReleaseNotes" xml:space="preserve"><value>What's new</value></data>
+  <data name="Update_CheckAutomatically" xml:space="preserve"><value>Check for updates at startup</value></data>
+  <data name="Update_CheckAutomaticallyDescription" xml:space="preserve"><value>At most once a day QemuLauncher asks GitHub whether a new release is out. Nothing is downloaded without your consent.</value></data>
+  <data name="Update_IncludePrereleases" xml:space="preserve"><value>Offer pre-release versions</value></data>
+  <data name="Update_IncludePrereleasesDescription" xml:space="preserve"><value>Also offer releases marked on GitHub as pre-release. They may be less stable.</value></data>
+  <data name="Settings_AboutText" xml:space="preserve"><value>A graphical launcher for QEMU on Windows: virtual machines for x86-64, ARM 64-bit, ARM 32-bit and any other architecture QEMU emulates.</value></data>
+  <data name="Nav_Architectures" xml:space="preserve"><value>Architectures</value></data>
+  <data name="Nav_Qemu" xml:space="preserve"><value>QEMU</value></data>
+  <data name="Nav_Editor" xml:space="preserve"><value>Virtual machine</value></data>
+  <data name="Home_Create" xml:space="preserve"><value>New VM</value></data>
+  <data name="Home_AddExisting" xml:space="preserve"><value>Add existing</value></data>
+  <data name="Home_Refresh" xml:space="preserve"><value>Reload the list</value></data>
+  <data name="Home_NoQemuTitle" xml:space="preserve"><value>QEMU is not installed</value></data>
+  <data name="Home_NoQemuText" xml:space="preserve"><value>Download QEMU for Windows or choose the folder where it is installed.</value></data>
+  <data name="Home_OpenQemuPage" xml:space="preserve"><value>Get QEMU</value></data>
+  <data name="Home_EmptyTitle" xml:space="preserve"><value>No virtual machines yet</value></data>
+  <data name="Home_EmptyText" xml:space="preserve"><value>Create one with "New VM": choose an architecture (x86-64, ARM 64-bit or ARM 32-bit), add a disk and an installation ISO.</value></data>
+  <data name="VmState_Stopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="VmState_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="VmState_Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="Vm_Cores" xml:space="preserve"><value>{0} CPU</value></data>
+  <data name="Vm_MemoryGb" xml:space="preserve"><value>{0} GB RAM</value></data>
+  <data name="Vm_MemoryMb" xml:space="preserve"><value>{0} MB RAM</value></data>
+  <data name="Vm_Disks" xml:space="preserve"><value>disks: {0}</value></data>
+  <data name="Vm_Start" xml:space="preserve"><value>Start</value></data>
+  <data name="Vm_Shutdown" xml:space="preserve"><value>Shut down</value></data>
+  <data name="Vm_PauseResume" xml:space="preserve"><value>Pause / resume</value></data>
+  <data name="Vm_Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Vm_Stop" xml:space="preserve"><value>Force off</value></data>
+  <data name="Vm_Edit" xml:space="preserve"><value>Settings</value></data>
+  <data name="Vm_CopyCommand" xml:space="preserve"><value>Copy the QEMU command line</value></data>
+  <data name="Vm_OpenFolder" xml:space="preserve"><value>Open the VM folder</value></data>
+  <data name="Vm_Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Vm_StopTitle" xml:space="preserve"><value>Force the VM off?</value></data>
+  <data name="Vm_StopMessage" xml:space="preserve"><value>"{0}" will stop at once, like pulling the power plug. Unsaved data in the guest is lost.</value></data>
+  <data name="Vm_DeleteTitle" xml:space="preserve"><value>Delete the virtual machine?</value></data>
+  <data name="Vm_DeleteMessage" xml:space="preserve"><value>"{0}" will be removed from the list.
+Folder: {1}
+
+Keep the disk images, or delete the whole folder with them?</value></data>
+  <data name="Vm_DeleteKeepFiles" xml:space="preserve"><value>Delete, keep disks</value></data>
+  <data name="Vm_DeleteWithFiles" xml:space="preserve"><value>Delete with the folder</value></data>
+  <data name="Vm_CommandCopied" xml:space="preserve"><value>The command line is copied to the clipboard.</value></data>
+  <data name="Vm_AddExistingTitle" xml:space="preserve"><value>Folder of a virtual machine (with vm.json)</value></data>
+  <data name="Vm_NotAVmFolder" xml:space="preserve"><value>{0} has no vm.json of QemuLauncher.</value></data>
+  <data name="Vm_NoQemu" xml:space="preserve"><value>QEMU is not found. Install it on the QEMU page.</value></data>
+  <data name="Vm_ExitedWithError" xml:space="preserve"><value>QEMU exited with code {0}:
+{1}</value></data>
+  <data name="Vm_ControlFailed" xml:space="preserve"><value>QEMU did not accept the command: {0}</value></data>
+  <data name="Problem_ExecutableMissing" xml:space="preserve"><value>{0} is not in the QEMU folder. Install a QEMU build that includes this architecture.</value></data>
+  <data name="Problem_FirmwareMissing" xml:space="preserve"><value>Firmware {0} is not in QEMU's data folder.</value></data>
+  <data name="Problem_FirmwareNotConfigured" xml:space="preserve"><value>The architecture "{0}" has no UEFI image set (see Architectures).</value></data>
+  <data name="Problem_FileMissing" xml:space="preserve"><value>File not found: {0}</value></data>
+  <data name="Problem_BadExtraArguments" xml:space="preserve"><value>A quote is not closed in the extra arguments: {0}</value></data>
+  <data name="Problem_NoBootDevice" xml:space="preserve"><value>No disk, CD-ROM or kernel: the VM has nothing to boot from.</value></data>
+  <data name="Problem_UnknownArchitecture" xml:space="preserve"><value>Architecture "{0}" is not defined. Add it on the Architectures page.</value></data>
+  <data name="Editor_NewTitle" xml:space="preserve"><value>New virtual machine</value></data>
+  <data name="Editor_EditTitle" xml:space="preserve"><value>{0}: settings</value></data>
+  <data name="Editor_DefaultName" xml:space="preserve"><value>VM {0}</value></data>
+  <data name="Editor_RunningNote" xml:space="preserve"><value>The VM is running: changes apply at its next start.</value></data>
+  <data name="Editor_General" xml:space="preserve"><value>General</value></data>
+  <data name="Editor_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Editor_Architecture" xml:space="preserve"><value>Architecture</value></data>
+  <data name="Editor_ArchitectureHint" xml:space="preserve"><value>Changing it resets machine, CPU, memory and devices to the architecture's defaults.</value></data>
+  <data name="Editor_Machine" xml:space="preserve"><value>Machine</value></data>
+  <data name="Editor_Cpu" xml:space="preserve"><value>CPU model</value></data>
+  <data name="Editor_CpuHint" xml:space="preserve"><value>Empty: QEMU's default for the machine.</value></data>
+  <data name="Editor_Accelerator" xml:space="preserve"><value>Accelerator</value></data>
+  <data name="Editor_AcceleratorHint" xml:space="preserve"><value>auto = the architecture's list (WHPX for x86-64 if Windows Hypervisor Platform is on, then TCG emulation).</value></data>
+  <data name="Editor_Memory" xml:space="preserve"><value>Memory, MB</value></data>
+  <data name="Editor_Cores" xml:space="preserve"><value>CPU cores</value></data>
+  <data name="Editor_QueryQemu" xml:space="preserve"><value>Read lists from QEMU</value></data>
+  <data name="Editor_QueryFailed" xml:space="preserve"><value>{0} did not answer. Is QEMU installed with this architecture?</value></data>
+  <data name="Editor_FirmwareSection" xml:space="preserve"><value>Firmware</value></data>
+  <data name="Editor_Firmware" xml:space="preserve"><value>Firmware</value></data>
+  <data name="Editor_FirmwareHint" xml:space="preserve"><value>ARM "virt" boots through UEFI anyway; for x86-64 the default is BIOS (SeaBIOS).</value></data>
+  <data name="Editor_FirmwareFile" xml:space="preserve"><value>Firmware file</value></data>
+  <data name="Firmware_Default" xml:space="preserve"><value>Default</value></data>
+  <data name="Firmware_Uefi" xml:space="preserve"><value>UEFI (EDK2)</value></data>
+  <data name="Firmware_Custom" xml:space="preserve"><value>File (-bios)</value></data>
+  <data name="Editor_Disks" xml:space="preserve"><value>Disks</value></data>
+  <data name="Editor_DisksHint" xml:space="preserve"><value>Format and bus per disk; "—" uses the architecture's bus. Windows guests need IDE/SATA unless VirtIO drivers are installed.</value></data>
+  <data name="Editor_DiskBusHint" xml:space="preserve"><value>Bus</value></data>
+  <data name="Editor_RemoveDisk" xml:space="preserve"><value>Remove from the VM (the file stays)</value></data>
+  <data name="Editor_AddDisk" xml:space="preserve"><value>Add image…</value></data>
+  <data name="Editor_NewDiskSize" xml:space="preserve"><value>New disk, GB:</value></data>
+  <data name="Editor_CreateDisk" xml:space="preserve"><value>Create disk</value></data>
+  <data name="Editor_DiskCreateFailed" xml:space="preserve"><value>qemu-img could not create the disk: {0}</value></data>
+  <data name="Editor_Cdrom" xml:space="preserve"><value>CD-ROM</value></data>
+  <data name="Editor_Iso" xml:space="preserve"><value>ISO image</value></data>
+  <data name="Editor_Browse" xml:space="preserve"><value>Browse…</value></data>
+  <data name="Editor_Eject" xml:space="preserve"><value>Eject</value></data>
+  <data name="Editor_BootFromCdrom" xml:space="preserve"><value>Boot from CD-ROM first</value></data>
+  <data name="Editor_BootFromCdromHint" xml:space="preserve"><value>Turn off after the OS is installed.</value></data>
+  <data name="Editor_KernelSection" xml:space="preserve"><value>Direct kernel boot</value></data>
+  <data name="Editor_KernelHint" xml:space="preserve"><value>Optional: start a Linux kernel without firmware (typical for ARM boards). Leave empty to boot from disks.</value></data>
+  <data name="Editor_Kernel" xml:space="preserve"><value>Kernel</value></data>
+  <data name="Editor_Initrd" xml:space="preserve"><value>Initrd</value></data>
+  <data name="Editor_Append" xml:space="preserve"><value>Kernel arguments</value></data>
+  <data name="Editor_Dtb" xml:space="preserve"><value>Device tree (DTB)</value></data>
+  <data name="Editor_NetworkSection" xml:space="preserve"><value>Network</value></data>
+  <data name="Editor_Network" xml:space="preserve"><value>Network</value></data>
+  <data name="Network_User" xml:space="preserve"><value>NAT (user mode)</value></data>
+  <data name="Network_None" xml:space="preserve"><value>No network</value></data>
+  <data name="Editor_Nic" xml:space="preserve"><value>Network card</value></data>
+  <data name="Editor_PortForwards" xml:space="preserve"><value>Port forwarding</value></data>
+  <data name="Editor_PortForwardsHint" xml:space="preserve"><value>host:guest pairs, e.g. tcp:2222:22, 8080:80 (then ssh -p 2222 user@localhost).</value></data>
+  <data name="Editor_BadPortForward" xml:space="preserve"><value>Wrong port forwarding "{0}": use [tcp|udp:]host:guest.</value></data>
+  <data name="Editor_DisplaySection" xml:space="preserve"><value>Display and input</value></data>
+  <data name="Editor_Display" xml:space="preserve"><value>Window</value></data>
+  <data name="Display_Gtk" xml:space="preserve"><value>GTK window</value></data>
+  <data name="Display_Sdl" xml:space="preserve"><value>SDL window</value></data>
+  <data name="Display_None" xml:space="preserve"><value>No window (headless)</value></data>
+  <data name="Editor_Video" xml:space="preserve"><value>Video card</value></data>
+  <data name="Editor_VideoHint" xml:space="preserve"><value>"none" for boards with their own display or for serial-only guests.</value></data>
+  <data name="Editor_UsbTablet" xml:space="preserve"><value>USB tablet</value></data>
+  <data name="Editor_UsbTabletHint" xml:space="preserve"><value>The mouse follows the host cursor without capture.</value></data>
+  <data name="Editor_RtcLocalTime" xml:space="preserve"><value>Clock in local time</value></data>
+  <data name="Editor_RtcLocalTimeHint" xml:space="preserve"><value>Windows guests expect it; Linux guests use UTC.</value></data>
+  <data name="Editor_Advanced" xml:space="preserve"><value>Advanced</value></data>
+  <data name="Editor_ExtraArgs" xml:space="preserve"><value>Extra QEMU arguments</value></data>
+  <data name="Editor_ExtraArgsHint" xml:space="preserve"><value>Appended as is, e.g. -device virtio-rng-pci -serial stdio</value></data>
+  <data name="Editor_Notes" xml:space="preserve"><value>Notes</value></data>
+  <data name="Editor_Preview" xml:space="preserve"><value>Command line</value></data>
+  <data name="Editor_CopyCommand" xml:space="preserve"><value>Copy</value></data>
+  <data name="Editor_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Editor_NameRequired" xml:space="preserve"><value>Enter a name.</value></data>
+  <data name="Filter_Disks" xml:space="preserve"><value>Disk images|*.qcow2;*.img;*.raw;*.vhdx;*.vmdk;*.vdi|All files|*.*</value></data>
+  <data name="Filter_Iso" xml:space="preserve"><value>CD/DVD images|*.iso;*.img|All files|*.*</value></data>
+  <data name="Filter_All" xml:space="preserve"><value>All files|*.*</value></data>
+  <data name="Filter_Dtb" xml:space="preserve"><value>Device trees|*.dtb|All files|*.*</value></data>
+  <data name="Filter_Firmware" xml:space="preserve"><value>Firmware|*.fd;*.bin;*.rom|All files|*.*</value></data>
+  <data name="Arch_Header" xml:space="preserve"><value>Architectures</value></data>
+  <data name="Arch_Intro" xml:space="preserve"><value>What each emulated architecture runs and its defaults for new VMs. Built-in: x86-64, ARM 64-bit, ARM 32-bit. Add any other qemu-system-* (RISC-V, PowerPC, …) or adjust a built-in one; a green dot means the installed QEMU has it.</value></data>
+  <data name="Arch_AddFrom" xml:space="preserve"><value>Add based on</value></data>
+  <data name="Arch_Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Arch_NewHint" xml:space="preserve"><value>Check the fields and press Save.</value></data>
+  <data name="Arch_BuiltInSubtitle" xml:space="preserve"><value>built-in · {0}</value></data>
+  <data name="Arch_OverrideSubtitle" xml:space="preserve"><value>built-in, changed · {0}</value></data>
+  <data name="Arch_CustomSubtitle" xml:space="preserve"><value>own · {0}</value></data>
+  <data name="Arch_Id" xml:space="preserve"><value>Id</value></data>
+  <data name="Arch_IdHint" xml:space="preserve"><value>Stored in VM files; letters, digits, - and _.</value></data>
+  <data name="Arch_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Arch_Executable" xml:space="preserve"><value>Executable</value></data>
+  <data name="Arch_ExecutableHint" xml:space="preserve"><value>qemu-system-… from the QEMU folder (.exe optional).</value></data>
+  <data name="Arch_DefaultMachine" xml:space="preserve"><value>Default machine</value></data>
+  <data name="Arch_Machines" xml:space="preserve"><value>Machines</value></data>
+  <data name="Arch_ListHint" xml:space="preserve"><value>Comma-separated suggestions; "Read lists from QEMU" fills them.</value></data>
+  <data name="Arch_DefaultCpu" xml:space="preserve"><value>Default CPU</value></data>
+  <data name="Arch_DefaultCpuHint" xml:space="preserve"><value>Empty: QEMU's default.</value></data>
+  <data name="Arch_Cpus" xml:space="preserve"><value>CPU models</value></data>
+  <data name="Arch_Accelerators" xml:space="preserve"><value>Accelerators</value></data>
+  <data name="Arch_AcceleratorsHint" xml:space="preserve"><value>In order of preference, e.g. whpx, tcg.</value></data>
+  <data name="Arch_Memory" xml:space="preserve"><value>Memory, MB</value></data>
+  <data name="Arch_Cores" xml:space="preserve"><value>CPU cores</value></data>
+  <data name="Arch_DiskBus" xml:space="preserve"><value>Disk bus</value></data>
+  <data name="Arch_CdromBus" xml:space="preserve"><value>CD-ROM bus</value></data>
+  <data name="Arch_Nic" xml:space="preserve"><value>Network card</value></data>
+  <data name="Arch_Video" xml:space="preserve"><value>Video card</value></data>
+  <data name="Arch_UsbController" xml:space="preserve"><value>USB controller</value></data>
+  <data name="Arch_UsbControllerHint" xml:space="preserve"><value>Empty for machines without PCI.</value></data>
+  <data name="Arch_UsbInput" xml:space="preserve"><value>USB input devices</value></data>
+  <data name="Arch_UsbInputHint" xml:space="preserve"><value>Always attached, e.g. usb-kbd (the tablet is a per-VM option).</value></data>
+  <data name="Arch_UefiCode" xml:space="preserve"><value>UEFI code image</value></data>
+  <data name="Arch_UefiHint" xml:space="preserve"><value>File name in QEMU's data folder (share), e.g. edk2-aarch64-code.fd.</value></data>
+  <data name="Arch_UefiVars" xml:space="preserve"><value>UEFI variables template</value></data>
+  <data name="Arch_UefiRequired" xml:space="preserve"><value>UEFI required</value></data>
+  <data name="Arch_UefiRequiredHint" xml:space="preserve"><value>"Default" firmware means UEFI (no BIOS on this machine).</value></data>
+  <data name="Arch_ExtraArgs" xml:space="preserve"><value>Extra arguments</value></data>
+  <data name="Arch_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Arch_Saved" xml:space="preserve"><value>Saved.</value></data>
+  <data name="Arch_BadId" xml:space="preserve"><value>The id must start with a letter and contain only letters, digits, - and _.</value></data>
+  <data name="Arch_NoExecutable" xml:space="preserve"><value>Enter the executable name.</value></data>
+  <data name="Arch_IdExists" xml:space="preserve"><value>The id "{0}" is already used.</value></data>
+  <data name="Arch_DeleteOrReset" xml:space="preserve"><value>Delete / reset</value></data>
+  <data name="Arch_DeleteTitle" xml:space="preserve"><value>Delete the architecture?</value></data>
+  <data name="Arch_DeleteMessage" xml:space="preserve"><value>"{0}" will be removed. VMs that use it stay but cannot start until it is added again.</value></data>
+  <data name="Arch_Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Arch_ResetTitle" xml:space="preserve"><value>Reset to the built-in settings?</value></data>
+  <data name="Arch_ResetMessage" xml:space="preserve"><value>Your changes to "{0}" will be discarded.</value></data>
+  <data name="Arch_Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Arch_QueryDone" xml:space="preserve"><value>QEMU reported {0} machines and {1} CPU models. Press Save to keep them.</value></data>
+  <data name="Qemu_Header" xml:space="preserve"><value>QEMU</value></data>
+  <data name="Qemu_Current" xml:space="preserve"><value>Installation in use</value></data>
+  <data name="Qemu_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Qemu_Version" xml:space="preserve"><value>Version</value></data>
+  <data name="Qemu_Emulators" xml:space="preserve"><value>Emulators</value></data>
+  <data name="Qemu_Firmware" xml:space="preserve"><value>Firmware folder</value></data>
+  <data name="Qemu_NotFound" xml:space="preserve"><value>QEMU is not found</value></data>
+  <data name="Qemu_VersionUnknown" xml:space="preserve"><value>unknown</value></data>
+  <data name="Qemu_FirmwareMissing" xml:space="preserve"><value>not found (UEFI will not work)</value></data>
+  <data name="Qemu_ChooseFolder" xml:space="preserve"><value>Choose folder…</value></data>
+  <data name="Qemu_Detect" xml:space="preserve"><value>Find automatically</value></data>
+  <data name="Qemu_OpenFolder" xml:space="preserve"><value>Open folder</value></data>
+  <data name="Qemu_PickFolder" xml:space="preserve"><value>Folder with qemu-system-*.exe</value></data>
+  <data name="Qemu_NotAQemuFolder" xml:space="preserve"><value>{0} has no qemu-system-*.exe (also checked its "bin").</value></data>
+  <data name="Qemu_Download" xml:space="preserve"><value>Download QEMU</value></data>
+  <data name="Qemu_Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Qemu_SourceWeilnetz" xml:space="preserve"><value>qemu.weilnetz.de (official link, installer)</value></data>
+  <data name="Qemu_SourcePortable" xml:space="preserve"><value>GitHub Releases (portable zip)</value></data>
+  <data name="Qemu_WeilnetzText" xml:space="preserve"><value>Stefan Weil's Windows builds linked from qemu.org. All targets included (x86-64, ARM, RISC-V…). They are built from the development branch and signed with an expired certificate, so Windows may warn. The installer asks for administrator rights; SHA-512 is checked before it runs.</value></data>
+  <data name="Qemu_PortableText" xml:space="preserve"><value>A zip built by the qemu-portable.yml workflow of this project (MSYS2 packages, release tag "qemu-portable"). No administrator rights: it is unpacked into the program's data folder. SHA-256 is checked.</value></data>
+  <data name="Qemu_InstallFolder" xml:space="preserve"><value>Install into</value></data>
+  <data name="Qemu_PickInstallFolder" xml:space="preserve"><value>Folder for QEMU</value></data>
+  <data name="Qemu_Repository" xml:space="preserve"><value>Repository (owner/name)</value></data>
+  <data name="Qemu_BadRepository" xml:space="preserve"><value>Enter the repository as owner/name.</value></data>
+  <data name="Qemu_Check" xml:space="preserve"><value>Find the latest</value></data>
+  <data name="Qemu_Checking" xml:space="preserve"><value>Looking for the latest build…</value></data>
+  <data name="Qemu_NothingFound" xml:space="preserve"><value>No build found at this source.</value></data>
+  <data name="Qemu_CheckFailed" xml:space="preserve"><value>Could not check: {0}</value></data>
+  <data name="Qemu_FoundInstaller" xml:space="preserve"><value>Installer {0} (build of {1})</value></data>
+  <data name="Qemu_FoundPortable" xml:space="preserve"><value>Archive {0} (QEMU {1})</value></data>
+  <data name="Qemu_DownloadInstall" xml:space="preserve"><value>Download and install</value></data>
+  <data name="Qemu_InstallTitle" xml:space="preserve"><value>Install QEMU?</value></data>
+  <data name="Qemu_InstallMessage" xml:space="preserve"><value>The installer will run silently into {0}. Windows will ask for administrator rights.</value></data>
+  <data name="Qemu_Install" xml:space="preserve"><value>Install</value></data>
+  <data name="Qemu_StopVmsFirst" xml:space="preserve"><value>Stop the running VMs first.</value></data>
+  <data name="Qemu_Downloading" xml:space="preserve"><value>Downloading: {0} of {1}</value></data>
+  <data name="Qemu_RunningInstaller" xml:space="preserve"><value>The installer is running…</value></data>
+  <data name="Qemu_Extracting" xml:space="preserve"><value>Unpacking…</value></data>
+  <data name="Qemu_Installed" xml:space="preserve"><value>QEMU is ready: {0}</value></data>
+  <data name="Qemu_InstallIncomplete" xml:space="preserve"><value>No qemu-system-*.exe appeared in {0}. Was the installation cancelled?</value></data>
+  <data name="Qemu_InstallerDeclined" xml:space="preserve"><value>The installer did not start (administrator rights were refused).</value></data>
+  <data name="Qemu_InstallFailed" xml:space="preserve"><value>Installation failed: {0}</value></data>
+  <data name="Qemu_Website" xml:space="preserve"><value>Website</value></data>
+  <data name="Qemu_Storage" xml:space="preserve"><value>Storage</value></data>
+  <data name="Qemu_VmsFolder" xml:space="preserve"><value>Folder for new virtual machines</value></data>
+  <data name="Qemu_PickVmsFolder" xml:space="preserve"><value>Folder for virtual machines</value></data>
+  <data name="Exit_Title" xml:space="preserve"><value>Close QEMU Launcher?</value></data>
+  <data name="Exit_Message" xml:space="preserve"><value>Running virtual machines: {0}. They will be turned off (like pulling the plug).</value></data>
+  <data name="Exit_StopAndClose" xml:space="preserve"><value>Turn off and close</value></data>
+</root>

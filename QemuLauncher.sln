@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QemuLauncher.App", "src\QemuLauncher.App\QemuLauncher.App.csproj", "{20C42643-AACE-484F-822F-F7AA54F38D3B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QemuLauncher.Core", "src\QemuLauncher.Core\QemuLauncher.Core.csproj", "{269AB339-51D5-4886-A7F8-F0CF74B8559E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QemuLauncher.Core.Tests", "tests\QemuLauncher.Core.Tests\QemuLauncher.Core.Tests.csproj", "{37AB7036-E80E-4716-B33C-664E08F57343}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{20C42643-AACE-484F-822F-F7AA54F38D3B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{20C42643-AACE-484F-822F-F7AA54F38D3B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{20C42643-AACE-484F-822F-F7AA54F38D3B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{20C42643-AACE-484F-822F-F7AA54F38D3B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{269AB339-51D5-4886-A7F8-F0CF74B8559E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{269AB339-51D5-4886-A7F8-F0CF74B8559E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{269AB339-51D5-4886-A7F8-F0CF74B8559E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{269AB339-51D5-4886-A7F8-F0CF74B8559E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{37AB7036-E80E-4716-B33C-664E08F57343}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{37AB7036-E80E-4716-B33C-664E08F57343}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{37AB7036-E80E-4716-B33C-664E08F57343}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{37AB7036-E80E-4716-B33C-664E08F57343}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

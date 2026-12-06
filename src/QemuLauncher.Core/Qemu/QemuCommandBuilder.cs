@@ -1,0 +1,315 @@
+using System.Globalization;
+using System.Text;
+using QemuLauncher.Core.Machines;
+
+namespace QemuLauncher.Core.Qemu;
+
+public enum ProblemKind
+{
+    /// <summary>The architecture's qemu-system-*.exe is not in the QEMU folder. Detail: file name.</summary>
+    ExecutableMissing,
+
+    /// <summary>UEFI image not found in QEMU's data folder. Detail: file name.</summary>
+    FirmwareMissing,
+
+    /// <summary>The architecture has no UEFI image configured.</summary>
+    FirmwareNotConfigured,
+
+    /// <summary>A file of the VM (disk, ISO, kernel…) does not exist. Detail: path.</summary>
+    FileMissing,
+
+    /// <summary>Extra arguments have an unbalanced quote. Detail: the text.</summary>
+    BadExtraArguments,
+
+    /// <summary>Nothing to boot from: no disk, CD-ROM or kernel (a warning only).</summary>
+    NoBootDevice,
+}
+
+public sealed record BuildProblem(ProblemKind Kind, string? Detail, bool IsError);
+
+/// <summary>A ready qemu-system command line and what has to exist before it starts.</summary>
+public sealed record QemuCommand(
+    string Executable,
+    IReadOnlyList<string> Arguments,
+    IReadOnlyList<BuildProblem> Problems,
+    string? UefiVarsTemplate,
+    string? UefiVarsPath)
+{
+    public bool CanStart => !Problems.Any(p => p.IsError);
+
+    /// <summary>The command as one line for cmd.exe/PowerShell (Windows quoting rules).</summary>
+    public string ToCommandLine() =>
+        string.Join(' ', new[] { Executable }.Concat(Arguments).Select(CommandLine.Quote));
+}
+
+/// <summary>Turns a <see cref="VmConfig"/> and its <see cref="ArchitectureProfile"/> into QEMU arguments.</summary>
+public static class QemuCommandBuilder
+{
+    public const string UefiVarsFileName = "efivars.fd";
+
+    /// <summary>
+    /// Builds the command. With <paramref name="qemu"/> null (no QEMU yet: preview) files are not checked and
+    /// data files are left as bare names.
+    /// </summary>
+    public static QemuCommand Build(VmConfig vm, ArchitectureProfile profile, QemuInstallation? qemu, string vmFolder, int? qmpPort = null)
+    {
+        ArgumentNullException.ThrowIfNull(vm);
+        ArgumentNullException.ThrowIfNull(profile);
+
+        var args = new List<string>();
+        var problems = new List<BuildProblem>();
+        bool check = qemu is not null;
+
+        void Add(params string[] items) => args.AddRange(items);
+        void Require(string? path)
+        {
+            if (check && !string.IsNullOrWhiteSpace(path) && !File.Exists(path))
+            {
+                problems.Add(new BuildProblem(ProblemKind.FileMissing, path, true));
+            }
+        }
+
+        var executable = qemu?.ExecutablePath(profile) ?? profile.ExecutableFileName;
+        if (qemu is not null && !qemu.Supports(profile))
+        {
+            problems.Add(new BuildProblem(ProblemKind.ExecutableMissing, profile.ExecutableFileName, true));
+        }
+
+        Add("-name", Opt(string.IsNullOrWhiteSpace(vm.Name) ? "QEMU" : vm.Name));
+        Add("-machine", Fallback(vm.Machine, profile.DefaultMachine));
+
+        foreach (var accel in Accelerators(vm, profile))
+        {
+            // WHPX needs the irqchip emulated by QEMU, otherwise many guests hang at boot.
+            Add("-accel", accel == "whpx" ? "whpx,kernel-irqchip=off" : accel);
+        }
+
+        var cpu = vm.Cpu.Trim();
+        if (cpu.Length > 0)
+        {
+            Add("-cpu", cpu);
+        }
+
+        Add("-smp", Math.Max(1, vm.Cores).ToString(CultureInfo.InvariantCulture));
+        Add("-m", Math.Max(16, vm.MemoryMb).ToString(CultureInfo.InvariantCulture) + "M");
+
+        // Firmware.
+        bool kernelBoot = !string.IsNullOrWhiteSpace(vm.KernelPath);
+        var firmware = vm.Firmware == FirmwareMode.Default && profile.UefiRequired && !kernelBoot ? FirmwareMode.Uefi : vm.Firmware;
+        string? varsTemplate = null;
+        string? varsPath = null;
+        if (firmware == FirmwareMode.Uefi)
+        {
+            if (string.IsNullOrWhiteSpace(profile.UefiCode))
+            {
+                problems.Add(new BuildProblem(ProblemKind.FirmwareNotConfigured, profile.Id, true));
+            }
+            else
+            {
+                var code = qemu is null ? profile.UefiCode : qemu.FindDataFile(profile.UefiCode);
+                if (code is null)
+                {
+                    problems.Add(new BuildProblem(ProblemKind.FirmwareMissing, profile.UefiCode, true));
+                    code = profile.UefiCode;
+                }
+
+                Add("-drive", $"if=pflash,format=raw,unit=0,readonly=on,file={Opt(code)}");
+                if (!string.IsNullOrWhiteSpace(profile.UefiVars))
+                {
+                    varsTemplate = qemu is null ? profile.UefiVars : qemu.FindDataFile(profile.UefiVars);
+                    if (varsTemplate is null)
+                    {
+                        problems.Add(new BuildProblem(ProblemKind.FirmwareMissing, profile.UefiVars, true));
+                    }
+
+                    varsPath = Path.Combine(vmFolder, UefiVarsFileName);
+                    Add("-drive", $"if=pflash,format=raw,unit=1,file={Opt(varsPath)}");
+                }
+            }
+        }
+        else if (firmware == FirmwareMode.Custom && !string.IsNullOrWhiteSpace(vm.FirmwarePath))
+        {
+            Require(vm.FirmwarePath);
+            Add("-bios", vm.FirmwarePath);
+        }
+
+        if (kernelBoot)
+        {
+            Require(vm.KernelPath);
+            Add("-kernel", vm.KernelPath!);
+            if (!string.IsNullOrWhiteSpace(vm.InitrdPath))
+            {
+                Require(vm.InitrdPath);
+                Add("-initrd", vm.InitrdPath);
+            }
+
+            if (!string.IsNullOrWhiteSpace(vm.KernelArguments))
+            {
+                Add("-append", vm.KernelArguments.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(vm.DtbPath))
+            {
+                Require(vm.DtbPath);
+                Add("-dtb", vm.DtbPath);
+            }
+        }
+
+        // Controllers needed by the devices below.
+        var disks = vm.Disks.Where(d => !string.IsNullOrWhiteSpace(d.Path)).ToList();
+        bool hasCdrom = !string.IsNullOrWhiteSpace(vm.CdromPath);
+        var cdBus = profile.CdromBus is StorageBus.Virtio or StorageBus.Nvme ? StorageBus.Scsi : profile.CdromBus;
+        var diskBuses = disks.Select(d => d.Bus ?? profile.DiskBus).ToList();
+        bool hasUsbController = !string.IsNullOrWhiteSpace(profile.UsbController);
+        var usbInput = profile.UsbInputDevices.Where(d => !string.IsNullOrWhiteSpace(d)).ToList();
+        if (vm.UsbTablet && !usbInput.Contains("usb-tablet", StringComparer.OrdinalIgnoreCase))
+        {
+            usbInput.Add("usb-tablet");
+        }
+
+        bool needUsb = hasUsbController && (usbInput.Count > 0 || diskBuses.Contains(StorageBus.Usb) || (hasCdrom && cdBus == StorageBus.Usb));
+        bool needScsi = diskBuses.Contains(StorageBus.Scsi) || (hasCdrom && cdBus == StorageBus.Scsi);
+        if (needUsb)
+        {
+            Add("-device", $"{profile.UsbController.Trim()},id=xhci");
+        }
+
+        if (needScsi)
+        {
+            Add("-device", "virtio-scsi-pci,id=scsi0");
+        }
+
+        // Boot order: the CD-ROM first when asked, then the disks in their order.
+        int bootIndex = 0;
+        string Boot() => kernelBoot ? string.Empty : $",bootindex={bootIndex++}";
+        string cdromBoot = string.Empty;
+        if (hasCdrom && vm.BootFromCdrom)
+        {
+            cdromBoot = Boot();
+        }
+
+        for (int i = 0; i < disks.Count; i++)
+        {
+            var disk = disks[i];
+            Require(disk.Path);
+            var id = $"disk{i}";
+            Add("-drive", $"if=none,id={id},format={FormatName(disk.Format)},file={Opt(disk.Path)}");
+            Add("-device", DiskDevice(diskBuses[i], id, needUsb) + Boot());
+        }
+
+        if (hasCdrom)
+        {
+            Require(vm.CdromPath);
+            if (!vm.BootFromCdrom)
+            {
+                cdromBoot = Boot();
+            }
+
+            Add("-drive", $"if=none,id=cd0,media=cdrom,readonly=on,file={Opt(vm.CdromPath!)}");
+            Add("-device", cdBus switch
+            {
+                StorageBus.Ide => "ide-cd,drive=cd0",
+                StorageBus.Usb when needUsb => "usb-storage,drive=cd0,bus=xhci.0,removable=on",
+                _ => "scsi-cd,drive=cd0,bus=scsi0.0",
+            } + cdromBoot);
+        }
+
+        if (disks.Count == 0 && !hasCdrom && !kernelBoot)
+        {
+            problems.Add(new BuildProblem(ProblemKind.NoBootDevice, null, false));
+        }
+
+        // Network.
+        if (vm.Network == NetworkMode.None)
+        {
+            Add("-nic", "none");
+        }
+        else
+        {
+            var netdev = new StringBuilder("user,id=net0");
+            foreach (var forward in vm.PortForwards)
+            {
+                netdev.Append(CultureInfo.InvariantCulture, $",hostfwd={forward.Protocol}::{forward.HostPort}-:{forward.GuestPort}");
+            }
+
+            Add("-netdev", netdev.ToString());
+            Add("-device", $"{Fallback(vm.NetworkDevice, profile.NetworkDevice)},netdev=net0");
+        }
+
+        // Display and video.
+        Add("-display", vm.Display switch
+        {
+            DisplayMode.Sdl => "sdl",
+            DisplayMode.None => "none",
+            _ => "gtk",
+        });
+        var video = Fallback(vm.VideoDevice, profile.VideoDevice);
+        Add("-vga", "none");
+        if (!string.Equals(video, "none", StringComparison.OrdinalIgnoreCase) && video.Length > 0)
+        {
+            Add("-device", video);
+        }
+
+        if (needUsb)
+        {
+            foreach (var device in usbInput)
+            {
+                Add("-device", $"{device},bus=xhci.0");
+            }
+        }
+
+        if (vm.RtcLocalTime)
+        {
+            Add("-rtc", "base=localtime");
+        }
+
+        if (qmpPort is { } port)
+        {
+            Add("-qmp", $"tcp:127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)},server=on,wait=off");
+        }
+
+        foreach (var extra in new[] { profile.ExtraArguments, vm.ExtraArguments })
+        {
+            if (CommandLine.Split(extra) is { } parts)
+            {
+                args.AddRange(parts);
+            }
+            else
+            {
+                problems.Add(new BuildProblem(ProblemKind.BadExtraArguments, extra, true));
+            }
+        }
+
+        return new QemuCommand(executable, args, problems, varsTemplate, varsPath);
+    }
+
+    /// <summary>"auto" expands to the profile's list; QEMU tries them in order.</summary>
+    public static IReadOnlyList<string> Accelerators(VmConfig vm, ArchitectureProfile profile)
+    {
+        var accel = vm.Accelerator.Trim().ToLowerInvariant();
+        if (accel.Length > 0 && accel != "auto")
+        {
+            return [accel];
+        }
+
+        var list = profile.Accelerators.Select(a => a.Trim().ToLowerInvariant()).Where(a => a.Length > 0).Distinct().ToList();
+        return list.Count > 0 ? list : ["tcg"];
+    }
+
+    /// <summary>Doubles commas: QEMU's option syntax uses ",," for a literal comma in a value.</summary>
+    public static string Opt(string value) => value.Replace(",", ",,", StringComparison.Ordinal);
+
+    public static string FormatName(DiskFormat format) => format.ToString().ToLowerInvariant();
+
+    private static string DiskDevice(StorageBus bus, string id, bool usb) => bus switch
+    {
+        StorageBus.Ide => $"ide-hd,drive={id}",
+        StorageBus.Scsi => $"scsi-hd,drive={id},bus=scsi0.0",
+        StorageBus.Nvme => $"nvme,drive={id},serial={id}",
+        StorageBus.Usb when usb => $"usb-storage,drive={id},bus=xhci.0",
+        _ => $"virtio-blk-pci,drive={id}",
+    };
+
+    private static string Fallback(string? value, string fallback) =>
+        string.IsNullOrWhiteSpace(value) ? fallback.Trim() : value.Trim();
+}

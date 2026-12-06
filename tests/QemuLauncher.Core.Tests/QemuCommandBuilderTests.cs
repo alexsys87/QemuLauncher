@@ -1,0 +1,198 @@
+using QemuLauncher.Core.Machines;
+using QemuLauncher.Core.Qemu;
+
+namespace QemuLauncher.Core.Tests;
+
+public sealed class QemuCommandBuilderTests
+{
+    private static ArchitectureProfile Arch(string id) => ArchitectureCatalog.BuiltIn.First(p => p.Id == id);
+
+    /// <summary>Arguments as "a | b | c" so pairs such as "-m | 2048M" are easy to look for.</summary>
+    private static string Joined(QemuCommand command) => " | " + string.Join(" | ", command.Arguments) + " | ";
+
+    private static void Has(QemuCommand command, string fragment) =>
+        Assert.Contains(" | " + fragment + " | ", Joined(command), StringComparison.Ordinal);
+
+    private static void HasNot(QemuCommand command, string fragment) =>
+        Assert.False(Joined(command).Contains(fragment, StringComparison.Ordinal), $"Unexpected \"{fragment}\" in {Joined(command)}");
+
+    [Fact]
+    public void X86_defaults_use_whpx_then_tcg_bios_and_ahci()
+    {
+        var vm = VmConfig.CreateFor(Arch("x86_64"), "Win, 11");
+        vm.Disks.Add(new VmDisk { Path = @"C:\VMs\win\disk.qcow2" });
+        vm.CdromPath = @"C:\iso\win11.iso";
+        vm.BootFromCdrom = true;
+
+        var cmd = QemuCommandBuilder.Build(vm, Arch("x86_64"), null, @"C:\VMs\win", qmpPort: 4444);
+
+        Assert.Equal("qemu-system-x86_64.exe", cmd.Executable);
+        Has(cmd, "-name | Win,, 11");
+        Has(cmd, "-machine | q35");
+        Has(cmd, "-accel | whpx,kernel-irqchip=off | -accel | tcg");
+        Has(cmd, "-m | 4096M");
+        Has(cmd, "-smp | 2");
+        HasNot(cmd, "if=pflash");
+        HasNot(cmd, "-cpu");
+        Has(cmd, @"-drive | if=none,id=disk0,format=qcow2,file=C:\VMs\win\disk.qcow2");
+        Has(cmd, "-device | ide-hd,drive=disk0,bootindex=1");
+        Has(cmd, "-device | ide-cd,drive=cd0,bootindex=0");
+        Has(cmd, "-device | e1000,netdev=net0");
+        Has(cmd, "-vga | none | -device | VGA");
+        Has(cmd, "-device | qemu-xhci,id=xhci");
+        Has(cmd, "-device | usb-tablet,bus=xhci.0");
+        Has(cmd, "-qmp | tcp:127.0.0.1:4444,server=on,wait=off");
+        Assert.True(cmd.CanStart);
+    }
+
+    [Fact]
+    public void Aarch64_needs_uefi_with_a_vars_copy_and_usb_keyboard()
+    {
+        var vm = VmConfig.CreateFor(Arch("aarch64"), "debian");
+        vm.Disks.Add(new VmDisk { Path = "/vms/debian/disk.qcow2" });
+        vm.CdromPath = "/iso/debian-arm64.iso";
+
+        var cmd = QemuCommandBuilder.Build(vm, Arch("aarch64"), null, "/vms/debian");
+
+        Assert.Equal("qemu-system-aarch64.exe", cmd.Executable);
+        Has(cmd, "-machine | virt");
+        Has(cmd, "-cpu | max");
+        Has(cmd, "-accel | tcg");
+        Has(cmd, "-drive | if=pflash,format=raw,unit=0,readonly=on,file=edk2-aarch64-code.fd");
+        Has(cmd, "-drive | if=pflash,format=raw,unit=1,file=" + Path.Combine("/vms/debian", "efivars.fd"));
+        Assert.Equal("edk2-arm-vars.fd", cmd.UefiVarsTemplate);
+        Has(cmd, "-device | virtio-blk-pci,drive=disk0,bootindex=0");
+        Has(cmd, "-device | virtio-scsi-pci,id=scsi0");
+        Has(cmd, "-device | scsi-cd,drive=cd0,bus=scsi0.0,bootindex=1");
+        Has(cmd, "-device | usb-kbd,bus=xhci.0");
+        Has(cmd, "-device | virtio-gpu-pci");
+    }
+
+    [Fact]
+    public void Arm32_kernel_boot_skips_firmware_and_boot_indexes()
+    {
+        var vm = VmConfig.CreateFor(Arch("arm"), "board");
+        vm.KernelPath = "zImage";
+        vm.InitrdPath = "initrd.img";
+        vm.KernelArguments = " console=ttyAMA0 root=/dev/vda ";
+        vm.Disks.Add(new VmDisk { Path = "rootfs.img", Format = DiskFormat.Raw });
+
+        var cmd = QemuCommandBuilder.Build(vm, Arch("arm"), null, "board");
+
+        Assert.Equal("qemu-system-arm.exe", cmd.Executable);
+        Has(cmd, "-cpu | cortex-a15");
+        HasNot(cmd, "pflash");
+        HasNot(cmd, "bootindex");
+        Has(cmd, "-kernel | zImage | -initrd | initrd.img | -append | console=ttyAMA0 root=/dev/vda");
+        Has(cmd, "-drive | if=none,id=disk0,format=raw,file=rootfs.img");
+    }
+
+    [Fact]
+    public void Network_port_forwards_and_no_network()
+    {
+        var vm = VmConfig.CreateFor(Arch("x86_64"), "srv");
+        Assert.True(PortForward.TryParseList("tcp:2222:22, udp:5353:53; 8080:80", out var forwards, out _));
+        vm.PortForwards = forwards;
+        var cmd = QemuCommandBuilder.Build(vm, Arch("x86_64"), null, "srv");
+        Has(cmd, "-netdev | user,id=net0,hostfwd=tcp::2222-:22,hostfwd=udp::5353-:53,hostfwd=tcp::8080-:80");
+        Assert.Equal(ProblemKind.NoBootDevice, cmd.Problems.Single().Kind);
+        Assert.True(cmd.CanStart);
+
+        vm.Network = NetworkMode.None;
+        Has(QemuCommandBuilder.Build(vm, Arch("x86_64"), null, "srv"), "-nic | none");
+    }
+
+    [Theory]
+    [InlineData("tcp:70000:22")]
+    [InlineData("icmp:1:2")]
+    [InlineData("22")]
+    public void Wrong_port_forwards_are_rejected(string text)
+    {
+        Assert.False(PortForward.TryParseList(text, out _, out var error));
+        Assert.Equal(text, error);
+    }
+
+    [Fact]
+    public void Explicit_accelerator_cpu_extra_arguments_and_uefi_on_pc()
+    {
+        var vm = VmConfig.CreateFor(Arch("x86_64"), "x");
+        vm.Accelerator = "tcg";
+        vm.Cpu = "max";
+        vm.Firmware = FirmwareMode.Uefi;
+        vm.Display = DisplayMode.Sdl;
+        vm.RtcLocalTime = true;
+        vm.UsbTablet = false;
+        vm.ExtraArguments = "-device \"virtio-rng-pci\" -serial stdio";
+
+        var cmd = QemuCommandBuilder.Build(vm, Arch("x86_64"), null, "x");
+
+        Has(cmd, "-accel | tcg");
+        HasNot(cmd, "whpx");
+        Has(cmd, "-cpu | max");
+        Has(cmd, "-drive | if=pflash,format=raw,unit=0,readonly=on,file=edk2-x86_64-code.fd");
+        Has(cmd, "-display | sdl");
+        Has(cmd, "-rtc | base=localtime");
+        HasNot(cmd, "xhci");
+        Assert.True(cmd.Arguments.TakeLast(4).SequenceEqual(["-device", "virtio-rng-pci", "-serial", "stdio"]));
+    }
+
+    [Fact]
+    public void Unbalanced_quote_in_extra_arguments_blocks_start()
+    {
+        var vm = VmConfig.CreateFor(Arch("aarch64"), "x");
+        vm.ExtraArguments = "-append \"oops";
+        var cmd = QemuCommandBuilder.Build(vm, Arch("aarch64"), null, "x");
+        Assert.False(cmd.CanStart);
+        Assert.True(cmd.Problems.Any(p => p.Kind == ProblemKind.BadExtraArguments));
+    }
+
+    [Fact]
+    public void Installation_supplies_paths_and_reports_missing_files()
+    {
+        using var temp = new TempDir();
+        var root = Path.Combine(temp.Path, "qemu");
+        Directory.CreateDirectory(Path.Combine(root, "share"));
+        File.WriteAllText(Path.Combine(root, "qemu-system-aarch64.exe"), string.Empty);
+        File.WriteAllText(Path.Combine(root, "share", "edk2-aarch64-code.fd"), string.Empty);
+        File.WriteAllText(Path.Combine(root, "share", "edk2-arm-vars.fd"), string.Empty);
+        var qemu = QemuInstallation.TryOpen(root)!;
+
+        var vm = VmConfig.CreateFor(Arch("aarch64"), "a");
+        vm.Disks.Add(new VmDisk { Path = Path.Combine(temp.Path, "missing.qcow2") });
+        var cmd = QemuCommandBuilder.Build(vm, Arch("aarch64"), qemu, temp.Path);
+
+        Assert.Equal(Path.Combine(root, "qemu-system-aarch64.exe"), cmd.Executable);
+        Has(cmd, "-drive | if=pflash,format=raw,unit=0,readonly=on,file=" + Path.Combine(root, "share", "edk2-aarch64-code.fd"));
+        Assert.Equal(Path.Combine(root, "share", "edk2-arm-vars.fd"), cmd.UefiVarsTemplate);
+        Assert.True(cmd.Problems.Any(p => p.Kind == ProblemKind.FileMissing && p.IsError));
+        Assert.False(cmd.CanStart);
+
+        // x86-64 is not in this folder.
+        var x86 = QemuCommandBuilder.Build(VmConfig.CreateFor(Arch("x86_64"), "b"), Arch("x86_64"), qemu, temp.Path);
+        Assert.True(x86.Problems.Any(p => p.Kind == ProblemKind.ExecutableMissing));
+    }
+
+    [Fact]
+    public void Command_line_round_trips_through_windows_quoting()
+    {
+        string[] args = ["plain", "with space", "quote\"inside", @"C:\path with\", "", @"a\\b"];
+        var line = string.Join(' ', args.Select(CommandLine.Quote));
+        Assert.Equal(args, CommandLine.Split(line));
+        Assert.Null(CommandLine.Split("\"open"));
+        Assert.Empty(CommandLine.Split("   ")!);
+    }
+
+    [Fact]
+    public void Disk_buses_map_to_devices()
+    {
+        var vm = VmConfig.CreateFor(Arch("aarch64"), "d");
+        vm.Disks.Add(new VmDisk { Path = "a.qcow2", Bus = StorageBus.Nvme });
+        vm.Disks.Add(new VmDisk { Path = "b.vhdx", Format = DiskFormat.Vhdx, Bus = StorageBus.Scsi });
+        vm.Disks.Add(new VmDisk { Path = "c.img", Format = DiskFormat.Raw, Bus = StorageBus.Usb });
+        var cmd = QemuCommandBuilder.Build(vm, Arch("aarch64"), null, "d");
+        Has(cmd, "-device | nvme,drive=disk0,serial=disk0,bootindex=0");
+        Has(cmd, "-drive | if=none,id=disk1,format=vhdx,file=b.vhdx");
+        Has(cmd, "-device | scsi-hd,drive=disk1,bus=scsi0.0,bootindex=1");
+        Has(cmd, "-device | usb-storage,drive=disk2,bus=xhci.0,bootindex=2");
+    }
+}

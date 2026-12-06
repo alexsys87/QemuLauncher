@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App_Title" xml:space="preserve"><value>QEMU Launcher</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="Error_Title" xml:space="preserve"><value>Ошибка</value></data>
+  <data name="Nav_Home" xml:space="preserve"><value>Виртуальные машины</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Home_Header" xml:space="preserve"><value>Виртуальные машины</value></data>
+  <data name="Unit_B" xml:space="preserve"><value>Б</value></data>
+  <data name="Unit_KB" xml:space="preserve"><value>КБ</value></data>
+  <data name="Unit_MB" xml:space="preserve"><value>МБ</value></data>
+  <data name="Unit_GB" xml:space="preserve"><value>ГБ</value></data>
+  <data name="Unit_TB" xml:space="preserve"><value>ТБ</value></data>
+  <data name="Settings_Header" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Settings_Appearance" xml:space="preserve"><value>Оформление</value></data>
+  <data name="Settings_Theme" xml:space="preserve"><value>Тема</value></data>
+  <data name="Settings_ThemeDescription" xml:space="preserve"><value>«Системная» следует настройке Windows</value></data>
+  <data name="Theme_System" xml:space="preserve"><value>Системная</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>Светлая</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>Тёмная</value></data>
+  <data name="Settings_Language" xml:space="preserve"><value>Язык</value></data>
+  <data name="Settings_LanguageDescription" xml:space="preserve"><value>«Системный» использует язык интерфейса Windows</value></data>
+  <data name="Language_System" xml:space="preserve"><value>Системный</value></data>
+  <data name="Language_English" xml:space="preserve"><value>English</value></data>
+  <data name="Language_Russian" xml:space="preserve"><value>Русский</value></data>
+  <data name="Settings_About" xml:space="preserve"><value>О программе</value></data>
+  <data name="Settings_Version" xml:space="preserve"><value>Версия {0} · .NET {1}</value></data>
+  <data name="Update_Section" xml:space="preserve"><value>Обновления</value></data>
+  <data name="Update_Title" xml:space="preserve"><value>Обновления QemuLauncher</value></data>
+  <data name="Update_Check" xml:space="preserve"><value>Проверить обновления</value></data>
+  <data name="Update_Checking" xml:space="preserve"><value>Поиск новой версии на GitHub…</value></data>
+  <data name="Update_UpToDate" xml:space="preserve"><value>Установлена последняя версия ({0}).</value></data>
+  <data name="Update_Available" xml:space="preserve"><value>Доступна версия {0} ({1}).</value></data>
+  <data name="Update_AvailableNoAsset" xml:space="preserve"><value>Доступна версия {0}, но в ней нет файла «{1}» для этой сборки. Откройте страницу релиза, чтобы выбрать файл.</value></data>
+  <data name="Update_Prerelease" xml:space="preserve"><value>предварительная</value></data>
+  <data name="Update_CheckFailed" xml:space="preserve"><value>Не удалось проверить обновления: {0}</value></data>
+  <data name="Update_Download" xml:space="preserve"><value>Скачать</value></data>
+  <data name="Update_Downloading" xml:space="preserve"><value>Загрузка {0}…</value></data>
+  <data name="Update_DownloadingProgress" xml:space="preserve"><value>Загрузка {0}: {1} из {2}</value></data>
+  <data name="Update_DownloadFailed" xml:space="preserve"><value>Не удалось скачать обновление: {0}</value></data>
+  <data name="Update_Cancelled" xml:space="preserve"><value>Отменено.</value></data>
+  <data name="Update_DownloadedInstaller" xml:space="preserve"><value>Установщик скачан, SHA-256 проверена: {0}</value></data>
+  <data name="Update_DownloadedArchive" xml:space="preserve"><value>Архив скачан, SHA-256 проверена: {0}
+Закройте QemuLauncher и распакуйте архив поверх текущей копии.</value></data>
+  <data name="Update_Install" xml:space="preserve"><value>Установить</value></data>
+  <data name="Update_InstallConfirmTitle" xml:space="preserve"><value>Установить обновление?</value></data>
+  <data name="Update_InstallConfirmMessage" xml:space="preserve"><value>QemuLauncher закроется, и запустится установщик новой версии.</value></data>
+  <data name="Update_ShowInFolder" xml:space="preserve"><value>Показать в папке</value></data>
+  <data name="Update_ReleaseNotes" xml:space="preserve"><value>Что нового</value></data>
+  <data name="Update_CheckAutomatically" xml:space="preserve"><value>Проверять обновления при запуске</value></data>
+  <data name="Update_CheckAutomaticallyDescription" xml:space="preserve"><value>Не чаще раза в сутки QemuLauncher спрашивает у GitHub, вышел ли новый релиз. Без вашего согласия ничего не скачивается.</value></data>
+  <data name="Update_IncludePrereleases" xml:space="preserve"><value>Предлагать предварительные версии</value></data>
+  <data name="Update_IncludePrereleasesDescription" xml:space="preserve"><value>Предлагать и релизы, отмеченные на GitHub как предварительные. Они могут быть менее стабильны.</value></data>
+  <data name="Settings_AboutText" xml:space="preserve"><value>Графическая оболочка для запуска QEMU в Windows: виртуальные машины x86-64, ARM 64, ARM 32 и любых других архитектур, которые эмулирует QEMU.</value></data>
+  <data name="Nav_Architectures" xml:space="preserve"><value>Архитектуры</value></data>
+  <data name="Nav_Qemu" xml:space="preserve"><value>QEMU</value></data>
+  <data name="Nav_Editor" xml:space="preserve"><value>Виртуальная машина</value></data>
+  <data name="Home_Create" xml:space="preserve"><value>Новая ВМ</value></data>
+  <data name="Home_AddExisting" xml:space="preserve"><value>Добавить существующую</value></data>
+  <data name="Home_Refresh" xml:space="preserve"><value>Обновить список</value></data>
+  <data name="Home_NoQemuTitle" xml:space="preserve"><value>QEMU не установлен</value></data>
+  <data name="Home_NoQemuText" xml:space="preserve"><value>Скачайте QEMU для Windows или укажите папку, где он установлен.</value></data>
+  <data name="Home_OpenQemuPage" xml:space="preserve"><value>Установить QEMU</value></data>
+  <data name="Home_EmptyTitle" xml:space="preserve"><value>Виртуальных машин пока нет</value></data>
+  <data name="Home_EmptyText" xml:space="preserve"><value>Создайте машину кнопкой «Новая ВМ»: выберите архитектуру (x86-64, ARM 64 или ARM 32), добавьте диск и установочный ISO.</value></data>
+  <data name="VmState_Stopped" xml:space="preserve"><value>Выключена</value></data>
+  <data name="VmState_Running" xml:space="preserve"><value>Работает</value></data>
+  <data name="VmState_Paused" xml:space="preserve"><value>Приостановлена</value></data>
+  <data name="Vm_Cores" xml:space="preserve"><value>ЦП: {0}</value></data>
+  <data name="Vm_MemoryGb" xml:space="preserve"><value>ОЗУ {0} ГБ</value></data>
+  <data name="Vm_MemoryMb" xml:space="preserve"><value>ОЗУ {0} МБ</value></data>
+  <data name="Vm_Disks" xml:space="preserve"><value>дисков: {0}</value></data>
+  <data name="Vm_Start" xml:space="preserve"><value>Запустить</value></data>
+  <data name="Vm_Shutdown" xml:space="preserve"><value>Выключить</value></data>
+  <data name="Vm_PauseResume" xml:space="preserve"><value>Пауза / продолжить</value></data>
+  <data name="Vm_Reset" xml:space="preserve"><value>Перезагрузить (reset)</value></data>
+  <data name="Vm_Stop" xml:space="preserve"><value>Выключить принудительно</value></data>
+  <data name="Vm_Edit" xml:space="preserve"><value>Настройки машины</value></data>
+  <data name="Vm_CopyCommand" xml:space="preserve"><value>Скопировать командную строку QEMU</value></data>
+  <data name="Vm_OpenFolder" xml:space="preserve"><value>Открыть папку машины</value></data>
+  <data name="Vm_Delete" xml:space="preserve"><value>Удалить</value></data>
+  <data name="Vm_StopTitle" xml:space="preserve"><value>Выключить машину принудительно?</value></data>
+  <data name="Vm_StopMessage" xml:space="preserve"><value>«{0}» остановится сразу, как при отключении питания. Несохранённые данные в гостевой системе пропадут.</value></data>
+  <data name="Vm_DeleteTitle" xml:space="preserve"><value>Удалить виртуальную машину?</value></data>
+  <data name="Vm_DeleteMessage" xml:space="preserve"><value>«{0}» будет удалена из списка.
+Папка: {1}
+
+Оставить образы дисков или удалить всю папку вместе с ними?</value></data>
+  <data name="Vm_DeleteKeepFiles" xml:space="preserve"><value>Удалить, диски оставить</value></data>
+  <data name="Vm_DeleteWithFiles" xml:space="preserve"><value>Удалить вместе с папкой</value></data>
+  <data name="Vm_CommandCopied" xml:space="preserve"><value>Командная строка скопирована в буфер обмена.</value></data>
+  <data name="Vm_AddExistingTitle" xml:space="preserve"><value>Папка виртуальной машины (с vm.json)</value></data>
+  <data name="Vm_NotAVmFolder" xml:space="preserve"><value>В {0} нет файла vm.json от QemuLauncher.</value></data>
+  <data name="Vm_NoQemu" xml:space="preserve"><value>QEMU не найден. Установите его на странице «QEMU».</value></data>
+  <data name="Vm_ExitedWithError" xml:space="preserve"><value>QEMU завершился с кодом {0}:
+{1}</value></data>
+  <data name="Vm_ControlFailed" xml:space="preserve"><value>QEMU не принял команду: {0}</value></data>
+  <data name="Problem_ExecutableMissing" xml:space="preserve"><value>В папке QEMU нет {0}. Установите сборку QEMU с этой архитектурой.</value></data>
+  <data name="Problem_FirmwareMissing" xml:space="preserve"><value>Прошивки {0} нет в папке данных QEMU.</value></data>
+  <data name="Problem_FirmwareNotConfigured" xml:space="preserve"><value>Для архитектуры «{0}» не задан образ UEFI (см. «Архитектуры»).</value></data>
+  <data name="Problem_FileMissing" xml:space="preserve"><value>Файл не найден: {0}</value></data>
+  <data name="Problem_BadExtraArguments" xml:space="preserve"><value>В дополнительных аргументах не закрыта кавычка: {0}</value></data>
+  <data name="Problem_NoBootDevice" xml:space="preserve"><value>Нет ни диска, ни CD-ROM, ни ядра: машине не с чего загрузиться.</value></data>
+  <data name="Problem_UnknownArchitecture" xml:space="preserve"><value>Архитектура «{0}» не описана. Добавьте её на странице «Архитектуры».</value></data>
+  <data name="Editor_NewTitle" xml:space="preserve"><value>Новая виртуальная машина</value></data>
+  <data name="Editor_EditTitle" xml:space="preserve"><value>{0}: настройки</value></data>
+  <data name="Editor_DefaultName" xml:space="preserve"><value>ВМ {0}</value></data>
+  <data name="Editor_RunningNote" xml:space="preserve"><value>Машина запущена: изменения применятся при следующем запуске.</value></data>
+  <data name="Editor_General" xml:space="preserve"><value>Основное</value></data>
+  <data name="Editor_Name" xml:space="preserve"><value>Имя</value></data>
+  <data name="Editor_Architecture" xml:space="preserve"><value>Архитектура</value></data>
+  <data name="Editor_ArchitectureHint" xml:space="preserve"><value>При смене сбрасываются машина, процессор, память и устройства к значениям архитектуры.</value></data>
+  <data name="Editor_Machine" xml:space="preserve"><value>Машина (-machine)</value></data>
+  <data name="Editor_Cpu" xml:space="preserve"><value>Модель процессора</value></data>
+  <data name="Editor_CpuHint" xml:space="preserve"><value>Пусто — по умолчанию для машины.</value></data>
+  <data name="Editor_Accelerator" xml:space="preserve"><value>Ускоритель</value></data>
+  <data name="Editor_AcceleratorHint" xml:space="preserve"><value>auto — список архитектуры (для x86-64 WHPX, если включена платформа низкоуровневой оболочки Windows, затем эмуляция TCG).</value></data>
+  <data name="Editor_Memory" xml:space="preserve"><value>Память, МБ</value></data>
+  <data name="Editor_Cores" xml:space="preserve"><value>Ядер процессора</value></data>
+  <data name="Editor_QueryQemu" xml:space="preserve"><value>Получить списки из QEMU</value></data>
+  <data name="Editor_QueryFailed" xml:space="preserve"><value>{0} не ответил. Установлен ли QEMU с этой архитектурой?</value></data>
+  <data name="Editor_FirmwareSection" xml:space="preserve"><value>Прошивка</value></data>
+  <data name="Editor_Firmware" xml:space="preserve"><value>Прошивка</value></data>
+  <data name="Editor_FirmwareHint" xml:space="preserve"><value>ARM «virt» всё равно загружается через UEFI; для x86-64 по умолчанию BIOS (SeaBIOS).</value></data>
+  <data name="Editor_FirmwareFile" xml:space="preserve"><value>Файл прошивки</value></data>
+  <data name="Firmware_Default" xml:space="preserve"><value>По умолчанию</value></data>
+  <data name="Firmware_Uefi" xml:space="preserve"><value>UEFI (EDK2)</value></data>
+  <data name="Firmware_Custom" xml:space="preserve"><value>Файл (-bios)</value></data>
+  <data name="Editor_Disks" xml:space="preserve"><value>Диски</value></data>
+  <data name="Editor_DisksHint" xml:space="preserve"><value>Формат и шина для каждого диска; «—» — шина архитектуры. Windows без драйверов VirtIO видит только IDE/SATA.</value></data>
+  <data name="Editor_DiskBusHint" xml:space="preserve"><value>Шина</value></data>
+  <data name="Editor_RemoveDisk" xml:space="preserve"><value>Убрать из машины (файл остаётся)</value></data>
+  <data name="Editor_AddDisk" xml:space="preserve"><value>Добавить образ…</value></data>
+  <data name="Editor_NewDiskSize" xml:space="preserve"><value>Новый диск, ГБ:</value></data>
+  <data name="Editor_CreateDisk" xml:space="preserve"><value>Создать диск</value></data>
+  <data name="Editor_DiskCreateFailed" xml:space="preserve"><value>qemu-img не смог создать диск: {0}</value></data>
+  <data name="Editor_Cdrom" xml:space="preserve"><value>CD-ROM</value></data>
+  <data name="Editor_Iso" xml:space="preserve"><value>Образ ISO</value></data>
+  <data name="Editor_Browse" xml:space="preserve"><value>Обзор…</value></data>
+  <data name="Editor_Eject" xml:space="preserve"><value>Извлечь</value></data>
+  <data name="Editor_BootFromCdrom" xml:space="preserve"><value>Сначала загружаться с CD-ROM</value></data>
+  <data name="Editor_BootFromCdromHint" xml:space="preserve"><value>Выключите после установки ОС.</value></data>
+  <data name="Editor_KernelSection" xml:space="preserve"><value>Прямая загрузка ядра</value></data>
+  <data name="Editor_KernelHint" xml:space="preserve"><value>Необязательно: запуск ядра Linux без прошивки (обычно для ARM-плат). Оставьте пустым для загрузки с дисков.</value></data>
+  <data name="Editor_Kernel" xml:space="preserve"><value>Ядро (-kernel)</value></data>
+  <data name="Editor_Initrd" xml:space="preserve"><value>Initrd</value></data>
+  <data name="Editor_Append" xml:space="preserve"><value>Аргументы ядра</value></data>
+  <data name="Editor_Dtb" xml:space="preserve"><value>Дерево устройств (DTB)</value></data>
+  <data name="Editor_NetworkSection" xml:space="preserve"><value>Сеть</value></data>
+  <data name="Editor_Network" xml:space="preserve"><value>Сеть</value></data>
+  <data name="Network_User" xml:space="preserve"><value>NAT (user mode)</value></data>
+  <data name="Network_None" xml:space="preserve"><value>Без сети</value></data>
+  <data name="Editor_Nic" xml:space="preserve"><value>Сетевая карта</value></data>
+  <data name="Editor_PortForwards" xml:space="preserve"><value>Проброс портов</value></data>
+  <data name="Editor_PortForwardsHint" xml:space="preserve"><value>Пары хост:гость, например tcp:2222:22, 8080:80 (потом ssh -p 2222 user@localhost).</value></data>
+  <data name="Editor_BadPortForward" xml:space="preserve"><value>Неверный проброс «{0}»: используйте [tcp|udp:]хост:гость.</value></data>
+  <data name="Editor_DisplaySection" xml:space="preserve"><value>Экран и ввод</value></data>
+  <data name="Editor_Display" xml:space="preserve"><value>Окно</value></data>
+  <data name="Display_Gtk" xml:space="preserve"><value>Окно GTK</value></data>
+  <data name="Display_Sdl" xml:space="preserve"><value>Окно SDL</value></data>
+  <data name="Display_None" xml:space="preserve"><value>Без окна (headless)</value></data>
+  <data name="Editor_Video" xml:space="preserve"><value>Видеокарта</value></data>
+  <data name="Editor_VideoHint" xml:space="preserve"><value>«none» для плат со своим дисплеем или гостей только с последовательной консолью.</value></data>
+  <data name="Editor_UsbTablet" xml:space="preserve"><value>USB-планшет</value></data>
+  <data name="Editor_UsbTabletHint" xml:space="preserve"><value>Мышь следует за курсором хоста без захвата.</value></data>
+  <data name="Editor_RtcLocalTime" xml:space="preserve"><value>Часы в местном времени</value></data>
+  <data name="Editor_RtcLocalTimeHint" xml:space="preserve"><value>Нужно для Windows; Linux обычно использует UTC.</value></data>
+  <data name="Editor_Advanced" xml:space="preserve"><value>Дополнительно</value></data>
+  <data name="Editor_ExtraArgs" xml:space="preserve"><value>Доп. аргументы QEMU</value></data>
+  <data name="Editor_ExtraArgsHint" xml:space="preserve"><value>Добавляются как есть, например -device virtio-rng-pci -serial stdio</value></data>
+  <data name="Editor_Notes" xml:space="preserve"><value>Заметки</value></data>
+  <data name="Editor_Preview" xml:space="preserve"><value>Командная строка</value></data>
+  <data name="Editor_CopyCommand" xml:space="preserve"><value>Копировать</value></data>
+  <data name="Editor_Save" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="Editor_NameRequired" xml:space="preserve"><value>Введите имя.</value></data>
+  <data name="Filter_Disks" xml:space="preserve"><value>Образы дисков|*.qcow2;*.img;*.raw;*.vhdx;*.vmdk;*.vdi|Все файлы|*.*</value></data>
+  <data name="Filter_Iso" xml:space="preserve"><value>Образы CD/DVD|*.iso;*.img|Все файлы|*.*</value></data>
+  <data name="Filter_All" xml:space="preserve"><value>Все файлы|*.*</value></data>
+  <data name="Filter_Dtb" xml:space="preserve"><value>Деревья устройств|*.dtb|Все файлы|*.*</value></data>
+  <data name="Filter_Firmware" xml:space="preserve"><value>Прошивки|*.fd;*.bin;*.rom|Все файлы|*.*</value></data>
+  <data name="Arch_Header" xml:space="preserve"><value>Архитектуры</value></data>
+  <data name="Arch_Intro" xml:space="preserve"><value>Чем запускается каждая архитектура и её значения для новых машин. Встроенные: x86-64, ARM 64, ARM 32. Можно добавить любую другую qemu-system-* (RISC-V, PowerPC, …) или изменить встроенную; зелёная точка — есть в установленном QEMU.</value></data>
+  <data name="Arch_AddFrom" xml:space="preserve"><value>Добавить на основе</value></data>
+  <data name="Arch_Add" xml:space="preserve"><value>Добавить</value></data>
+  <data name="Arch_NewHint" xml:space="preserve"><value>Проверьте поля и нажмите «Сохранить».</value></data>
+  <data name="Arch_BuiltInSubtitle" xml:space="preserve"><value>встроенная · {0}</value></data>
+  <data name="Arch_OverrideSubtitle" xml:space="preserve"><value>встроенная, изменена · {0}</value></data>
+  <data name="Arch_CustomSubtitle" xml:space="preserve"><value>своя · {0}</value></data>
+  <data name="Arch_Id" xml:space="preserve"><value>Идентификатор</value></data>
+  <data name="Arch_IdHint" xml:space="preserve"><value>Хранится в файлах машин; буквы, цифры, - и _.</value></data>
+  <data name="Arch_Name" xml:space="preserve"><value>Название</value></data>
+  <data name="Arch_Executable" xml:space="preserve"><value>Программа</value></data>
+  <data name="Arch_ExecutableHint" xml:space="preserve"><value>qemu-system-… из папки QEMU (.exe можно не писать).</value></data>
+  <data name="Arch_DefaultMachine" xml:space="preserve"><value>Машина по умолчанию</value></data>
+  <data name="Arch_Machines" xml:space="preserve"><value>Машины</value></data>
+  <data name="Arch_ListHint" xml:space="preserve"><value>Подсказки через запятую; «Получить списки из QEMU» заполнит их.</value></data>
+  <data name="Arch_DefaultCpu" xml:space="preserve"><value>Процессор по умолчанию</value></data>
+  <data name="Arch_DefaultCpuHint" xml:space="preserve"><value>Пусто — по умолчанию QEMU.</value></data>
+  <data name="Arch_Cpus" xml:space="preserve"><value>Модели процессоров</value></data>
+  <data name="Arch_Accelerators" xml:space="preserve"><value>Ускорители</value></data>
+  <data name="Arch_AcceleratorsHint" xml:space="preserve"><value>В порядке предпочтения, например whpx, tcg.</value></data>
+  <data name="Arch_Memory" xml:space="preserve"><value>Память, МБ</value></data>
+  <data name="Arch_Cores" xml:space="preserve"><value>Ядер процессора</value></data>
+  <data name="Arch_DiskBus" xml:space="preserve"><value>Шина дисков</value></data>
+  <data name="Arch_CdromBus" xml:space="preserve"><value>Шина CD-ROM</value></data>
+  <data name="Arch_Nic" xml:space="preserve"><value>Сетевая карта</value></data>
+  <data name="Arch_Video" xml:space="preserve"><value>Видеокарта</value></data>
+  <data name="Arch_UsbController" xml:space="preserve"><value>USB-контроллер</value></data>
+  <data name="Arch_UsbControllerHint" xml:space="preserve"><value>Пусто для машин без PCI.</value></data>
+  <data name="Arch_UsbInput" xml:space="preserve"><value>USB-устройства ввода</value></data>
+  <data name="Arch_UsbInputHint" xml:space="preserve"><value>Подключаются всегда, например usb-kbd (планшет — настройка машины).</value></data>
+  <data name="Arch_UefiCode" xml:space="preserve"><value>Образ UEFI (код)</value></data>
+  <data name="Arch_UefiHint" xml:space="preserve"><value>Имя файла в папке данных QEMU (share), например edk2-aarch64-code.fd.</value></data>
+  <data name="Arch_UefiVars" xml:space="preserve"><value>Шаблон переменных UEFI</value></data>
+  <data name="Arch_UefiRequired" xml:space="preserve"><value>Нужен UEFI</value></data>
+  <data name="Arch_UefiRequiredHint" xml:space="preserve"><value>Прошивка «по умолчанию» означает UEFI (у машины нет BIOS).</value></data>
+  <data name="Arch_ExtraArgs" xml:space="preserve"><value>Доп. аргументы</value></data>
+  <data name="Arch_Save" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="Arch_Saved" xml:space="preserve"><value>Сохранено.</value></data>
+  <data name="Arch_BadId" xml:space="preserve"><value>Идентификатор должен начинаться с буквы и содержать только буквы, цифры, - и _.</value></data>
+  <data name="Arch_NoExecutable" xml:space="preserve"><value>Укажите программу.</value></data>
+  <data name="Arch_IdExists" xml:space="preserve"><value>Идентификатор «{0}» уже занят.</value></data>
+  <data name="Arch_DeleteOrReset" xml:space="preserve"><value>Удалить / сбросить</value></data>
+  <data name="Arch_DeleteTitle" xml:space="preserve"><value>Удалить архитектуру?</value></data>
+  <data name="Arch_DeleteMessage" xml:space="preserve"><value>«{0}» будет удалена. Машины с ней останутся, но не запустятся, пока её не добавят снова.</value></data>
+  <data name="Arch_Delete" xml:space="preserve"><value>Удалить</value></data>
+  <data name="Arch_ResetTitle" xml:space="preserve"><value>Вернуть встроенные настройки?</value></data>
+  <data name="Arch_ResetMessage" xml:space="preserve"><value>Ваши изменения «{0}» будут отменены.</value></data>
+  <data name="Arch_Reset" xml:space="preserve"><value>Сбросить</value></data>
+  <data name="Arch_QueryDone" xml:space="preserve"><value>QEMU сообщил {0} машин и {1} моделей процессоров. Нажмите «Сохранить», чтобы оставить их.</value></data>
+  <data name="Qemu_Header" xml:space="preserve"><value>QEMU</value></data>
+  <data name="Qemu_Current" xml:space="preserve"><value>Используемая установка</value></data>
+  <data name="Qemu_Folder" xml:space="preserve"><value>Папка</value></data>
+  <data name="Qemu_Version" xml:space="preserve"><value>Версия</value></data>
+  <data name="Qemu_Emulators" xml:space="preserve"><value>Эмуляторы</value></data>
+  <data name="Qemu_Firmware" xml:space="preserve"><value>Папка прошивок</value></data>
+  <data name="Qemu_NotFound" xml:space="preserve"><value>QEMU не найден</value></data>
+  <data name="Qemu_VersionUnknown" xml:space="preserve"><value>неизвестна</value></data>
+  <data name="Qemu_FirmwareMissing" xml:space="preserve"><value>не найдена (UEFI работать не будет)</value></data>
+  <data name="Qemu_ChooseFolder" xml:space="preserve"><value>Выбрать папку…</value></data>
+  <data name="Qemu_Detect" xml:space="preserve"><value>Найти автоматически</value></data>
+  <data name="Qemu_OpenFolder" xml:space="preserve"><value>Открыть папку</value></data>
+  <data name="Qemu_PickFolder" xml:space="preserve"><value>Папка с qemu-system-*.exe</value></data>
+  <data name="Qemu_NotAQemuFolder" xml:space="preserve"><value>В {0} нет qemu-system-*.exe (проверена и папка «bin»).</value></data>
+  <data name="Qemu_Download" xml:space="preserve"><value>Скачать QEMU</value></data>
+  <data name="Qemu_Source" xml:space="preserve"><value>Источник</value></data>
+  <data name="Qemu_SourceWeilnetz" xml:space="preserve"><value>qemu.weilnetz.de (ссылка с qemu.org, установщик)</value></data>
+  <data name="Qemu_SourcePortable" xml:space="preserve"><value>GitHub Releases (портативный zip)</value></data>
+  <data name="Qemu_WeilnetzText" xml:space="preserve"><value>Сборки Стефана Вайля для Windows, ссылка с qemu.org. Включены все архитектуры (x86-64, ARM, RISC-V…). Собираются из ветки разработки и подписаны просроченным сертификатом, Windows может предупредить. Установщик запросит права администратора; перед запуском проверяется SHA-512.</value></data>
+  <data name="Qemu_PortableText" xml:space="preserve"><value>Архив, собранный workflow qemu-portable.yml этого проекта (пакеты MSYS2, релиз с тегом «qemu-portable»). Права администратора не нужны: распаковывается в папку данных программы. Проверяется SHA-256.</value></data>
+  <data name="Qemu_InstallFolder" xml:space="preserve"><value>Установить в</value></data>
+  <data name="Qemu_PickInstallFolder" xml:space="preserve"><value>Папка для QEMU</value></data>
+  <data name="Qemu_Repository" xml:space="preserve"><value>Репозиторий (владелец/имя)</value></data>
+  <data name="Qemu_BadRepository" xml:space="preserve"><value>Укажите репозиторий в виде владелец/имя.</value></data>
+  <data name="Qemu_Check" xml:space="preserve"><value>Найти последнюю</value></data>
+  <data name="Qemu_Checking" xml:space="preserve"><value>Поиск последней сборки…</value></data>
+  <data name="Qemu_NothingFound" xml:space="preserve"><value>В этом источнике сборок не найдено.</value></data>
+  <data name="Qemu_CheckFailed" xml:space="preserve"><value>Не удалось проверить: {0}</value></data>
+  <data name="Qemu_FoundInstaller" xml:space="preserve"><value>Установщик {0} (сборка от {1})</value></data>
+  <data name="Qemu_FoundPortable" xml:space="preserve"><value>Архив {0} (QEMU {1})</value></data>
+  <data name="Qemu_DownloadInstall" xml:space="preserve"><value>Скачать и установить</value></data>
+  <data name="Qemu_InstallTitle" xml:space="preserve"><value>Установить QEMU?</value></data>
+  <data name="Qemu_InstallMessage" xml:space="preserve"><value>Установщик запустится в тихом режиме в {0}. Windows запросит права администратора.</value></data>
+  <data name="Qemu_Install" xml:space="preserve"><value>Установить</value></data>
+  <data name="Qemu_StopVmsFirst" xml:space="preserve"><value>Сначала остановите запущенные машины.</value></data>
+  <data name="Qemu_Downloading" xml:space="preserve"><value>Загрузка: {0} из {1}</value></data>
+  <data name="Qemu_RunningInstaller" xml:space="preserve"><value>Работает установщик…</value></data>
+  <data name="Qemu_Extracting" xml:space="preserve"><value>Распаковка…</value></data>
+  <data name="Qemu_Installed" xml:space="preserve"><value>QEMU готов: {0}</value></data>
+  <data name="Qemu_InstallIncomplete" xml:space="preserve"><value>В {0} не появилось qemu-system-*.exe. Установка была отменена?</value></data>
+  <data name="Qemu_InstallerDeclined" xml:space="preserve"><value>Установщик не запустился (права администратора не выданы).</value></data>
+  <data name="Qemu_InstallFailed" xml:space="preserve"><value>Установка не удалась: {0}</value></data>
+  <data name="Qemu_Website" xml:space="preserve"><value>Сайт</value></data>
+  <data name="Qemu_Storage" xml:space="preserve"><value>Хранение</value></data>
+  <data name="Qemu_VmsFolder" xml:space="preserve"><value>Папка для новых виртуальных машин</value></data>
+  <data name="Qemu_PickVmsFolder" xml:space="preserve"><value>Папка для виртуальных машин</value></data>
+  <data name="Exit_Title" xml:space="preserve"><value>Закрыть QEMU Launcher?</value></data>
+  <data name="Exit_Message" xml:space="preserve"><value>Запущено виртуальных машин: {0}. Они будут выключены (как при отключении питания).</value></data>
+  <data name="Exit_StopAndClose" xml:space="preserve"><value>Выключить и закрыть</value></data>
+</root>

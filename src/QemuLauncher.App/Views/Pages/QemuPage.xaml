@@ -1,0 +1,123 @@
+<Page
+    x:Class="QemuLauncher.App.Views.Pages.QemuPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="clr-namespace:QemuLauncher.App.Localization"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    ScrollViewer.CanContentScroll="False">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,16,32,32" MaxWidth="900">
+            <TextBlock Margin="0,0,0,20" FontSize="26" FontWeight="SemiBold" Text="{loc:Tr Qemu_Header}" />
+
+            <!-- The installation in use. -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Qemu_Current}" />
+            <ui:Card Margin="0,0,0,20">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Folder}" />
+                        <TextBlock Grid.Column="1" Margin="0,4" Text="{Binding FolderText}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Version}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,4" Text="{Binding VersionText}" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Emulators}" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,4" Text="{Binding ArchitecturesText}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Firmware}" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,4" Text="{Binding FirmwareText}" TextWrapping="Wrap" />
+                    </Grid>
+                    <WrapPanel Margin="0,12,0,0">
+                        <ui:Button Margin="0,0,8,0" Command="{Binding BrowseQemuCommand}" Content="{loc:Tr Qemu_ChooseFolder}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                        <ui:Button Margin="0,0,8,0" Command="{Binding DetectCommand}" Content="{loc:Tr Qemu_Detect}" Icon="{ui:SymbolIcon Search24}" />
+                        <ui:Button Command="{Binding OpenQemuFolderCommand}" Content="{loc:Tr Qemu_OpenFolder}" Icon="{ui:SymbolIcon Open24}" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:Card>
+
+            <!-- Download. -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Qemu_Download}" />
+            <ui:Card Margin="0,0,0,20">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Source}" />
+                        <ComboBox Grid.Column="1" DisplayMemberPath="Text" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" />
+                    </Grid>
+
+                    <!-- qemu.weilnetz.de: NSIS installer. -->
+                    <StackPanel Visibility="{Binding IsWeilnetz, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Margin="0,0,0,8" Style="{StaticResource SecondaryText}" Text="{loc:Tr Qemu_WeilnetzText}" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_InstallFolder}" />
+                            <TextBox Grid.Column="1" Text="{Binding InstallFolder, UpdateSourceTrigger=PropertyChanged}" />
+                            <ui:Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding BrowseInstallFolderCommand}" Content="{loc:Tr Editor_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Portable zip from GitHub Releases (built by .github/workflows/qemu-portable.yml). -->
+                    <StackPanel Visibility="{Binding IsWeilnetz, Converter={StaticResource InverseBoolToVisibility}}">
+                        <TextBlock Margin="0,0,0,8" Style="{StaticResource SecondaryText}" Text="{loc:Tr Qemu_PortableText}" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Repository}" />
+                            <TextBox Grid.Column="1" Text="{Binding PortableRepository, UpdateSourceTrigger=LostFocus}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <TextBlock Margin="0,4,0,8" FontWeight="SemiBold" Text="{Binding FoundText}" TextWrapping="Wrap" Visibility="{Binding FoundText, Converter={StaticResource NullToVisibility}}" />
+                    <ProgressBar
+                        Margin="0,0,0,8"
+                        IsIndeterminate="{Binding IsProgressIndeterminate}"
+                        Maximum="100"
+                        Value="{Binding Progress}"
+                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                    <ui:InfoBar
+                        Margin="0,0,0,8"
+                        IsClosable="False"
+                        IsOpen="True"
+                        Message="{Binding Status}"
+                        Severity="{Binding StatusIsError, Converter={StaticResource ErrorSeverity}}"
+                        Visibility="{Binding Status, Converter={StaticResource NullToVisibility}}" />
+                    <WrapPanel>
+                        <ui:Button Margin="0,0,8,0" Command="{Binding CheckCommand}" Content="{loc:Tr Qemu_Check}" Icon="{ui:SymbolIcon ArrowSync24}" />
+                        <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding InstallCommand}" Content="{loc:Tr Qemu_DownloadInstall}" Icon="{ui:SymbolIcon ArrowDownload24}" />
+                        <ui:Button Margin="0,0,8,0" Command="{Binding CancelCommand}" Content="{loc:Tr Cancel}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                        <ui:Button Command="{Binding OpenWebsiteCommand}" Content="{loc:Tr Qemu_Website}" Icon="{ui:SymbolIcon Globe24}" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:Card>
+
+            <!-- Where VMs live. -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Qemu_Storage}" />
+            <ui:CardControl Icon="{ui:SymbolIcon Folder24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="{loc:Tr Qemu_VmsFolder}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding VmsFolder}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:Button Command="{Binding BrowseVmsFolderCommand}" Content="{loc:Tr Editor_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
+            </ui:CardControl>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

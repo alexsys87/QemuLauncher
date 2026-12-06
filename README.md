@@ -1,0 +1,70 @@
+# QEMU Launcher
+
+Графическая оболочка для запуска [QEMU](https://www.qemu.org/) в Windows на WPF (.NET 8 / 10) в стиле Fluent
+([WPF-UI](https://github.com/lepoco/wpfui)): светлая/тёмная/системная тема, русский и английский интерфейс,
+MSI-установщик, автообновление из релизов GitHub.
+
+## Возможности
+
+- **Виртуальные машины**: создание, запуск, выключение через ACPI, пауза, reset, принудительная остановка
+  (управление по QMP), ошибки QEMU видны прямо в карточке машины, лог в `qemu.log` в папке машины.
+- **Архитектуры**: встроены x86-64 (`q35`, WHPX → TCG), ARM 64-bit (`virt`, UEFI) и ARM 32-bit (`virt`, UEFI).
+  Любую другую (`qemu-system-riscv64`, `ppc64`, `loongarch64`, …) можно добавить на странице «Архитектуры» —
+  из готовой заготовки или копией существующей; встроенные тоже можно менять и сбрасывать.
+  Списки машин и процессоров можно получить у самого QEMU (`-machine help`, `-cpu help`).
+- **Редактор машины**: память, ядра, ускоритель, прошивка (BIOS/UEFI/свой файл), диски (qcow2/raw/vhdx/vmdk/vdi,
+  шины VirtIO/IDE-SATA/SCSI/NVMe/USB, создание через `qemu-img`), ISO, прямая загрузка ядра (`-kernel/-initrd/-append/-dtb`),
+  сеть NAT с пробросом портов, окно GTK/SDL или без окна, доп. аргументы. Внизу — живая командная строка QEMU.
+- **QEMU**: автопоиск (`Program Files\qemu`, PATH, MSYS2), выбор папки, загрузка и установка:
+  - **qemu.weilnetz.de** — официальные сборки для Windows, на которые ссылается qemu.org (установщик NSIS,
+    проверка SHA-512, тихая установка `/S /D=…`, для Windows on ARM — каталог `aarch64/`);
+  - **GitHub Releases (portable zip)** — запасной источник: workflow `qemu-portable.yml` переупаковывает
+    QEMU из MSYS2 в самодостаточный zip (x64 и ARM64), проверяет его запуском и публикует в релиз `qemu-portable`.
+    Программа распаковывает его без прав администратора в `%LOCALAPPDATA%\QemuLauncher\qemu\<версия>`.
+
+Каждая машина — папка с `vm.json` (по умолчанию в `Документы\QEMU VMs`), её можно перенести и добавить
+кнопкой «Добавить существующую». Свои архитектуры хранятся в `%LOCALAPPDATA%\QemuLauncher\architectures.json`.
+
+Первый запуск сборки QEMU: Actions → **qemu-portable** → Run workflow (дальше раз в месяц сам).
+
+## Сборка
+
+Нужен .NET SDK (см. `global.json`); для обоих целевых фреймворков поставьте SDK всех используемых версий.
+
+```powershell
+dotnet build QemuLauncher.sln -c Release
+dotnet test tests/QemuLauncher.Core.Tests -c Release
+dotnet run --project src/QemuLauncher.App -f net10.0-windows
+```
+
+Автономный exe (без установленного .NET):
+
+```powershell
+dotnet publish src/QemuLauncher.App -f net10.0-windows -p:PublishProfile=win-x64-standalone
+```
+
+MSI локально (PowerShell 7, WiX 5):
+
+```powershell
+dotnet tool install --global wix --version 5.0.2
+wix extension add --global WixToolset.UI.wixext/5.0.2
+dotnet publish src/QemuLauncher.App -f net10.0-windows -p:PublishProfile=win-x64-standalone -o publish/standalone
+./installer/Build-Msi.ps1 -PublishDirectory publish/standalone -DotNetMajor 10 -ProductVersion 0.1.0
+```
+
+## Строки интерфейса
+
+Таблица строк — `src/QemuLauncher.App/Localization/generate_strings.py` (ключ, English, русский).
+После правки: `python3 src/QemuLauncher.App/Localization/generate_strings.py` и коммит всех трёх файлов.
+В XAML: `Text="{loc:Tr Key}"`, в коде: `Loc.Get("Key")`, `Loc.Format("Key", args)`.
+
+## Релиз
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+Workflow `release` собирает варианты, проверяет MSI и публикует релиз с файлами
+`QemuLauncher-netN-win-x64.msi`, `…-standalone.zip`, `…-win-x64.zip` и `SHA256SUMS.txt`.
+Тег `v1.2.3-beta.1` публикует предварительный релиз.
+Программа находит новые релизы в «Настройки → Обновления».

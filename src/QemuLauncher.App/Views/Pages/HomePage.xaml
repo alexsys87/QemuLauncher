@@ -1,0 +1,177 @@
+<Page
+    x:Class="QemuLauncher.App.Views.Pages.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="clr-namespace:QemuLauncher.App.Localization"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    ScrollViewer.CanContentScroll="False">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,16,32,32" MaxWidth="1000">
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" FontSize="26" FontWeight="SemiBold" Text="{loc:Tr Home_Header}" />
+                <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                    <ui:Button
+                        Margin="0,0,8,0"
+                        Appearance="Primary"
+                        Command="{Binding CreateCommand}"
+                        Content="{loc:Tr Home_Create}"
+                        Icon="{ui:SymbolIcon Add24}" />
+                    <ui:Button
+                        Margin="0,0,8,0"
+                        Command="{Binding AddExistingCommand}"
+                        Content="{loc:Tr Home_AddExisting}"
+                        Icon="{ui:SymbolIcon FolderOpen24}" />
+                    <ui:Button Command="{Binding RefreshCommand}" Icon="{ui:SymbolIcon ArrowSync24}" ToolTip="{loc:Tr Home_Refresh}" />
+                </WrapPanel>
+            </Grid>
+
+            <!-- No QEMU yet: point to the QEMU page. -->
+            <ui:InfoBar
+                Title="{loc:Tr Home_NoQemuTitle}"
+                Margin="0,0,0,12"
+                IsClosable="False"
+                IsOpen="True"
+                Message="{loc:Tr Home_NoQemuText}"
+                Severity="Warning"
+                Visibility="{Binding Qemu.IsInstalled, Converter={StaticResource InverseBoolToVisibility}}" />
+            <ui:Button
+                Margin="0,0,0,16"
+                Command="{Binding OpenQemuPageCommand}"
+                Content="{loc:Tr Home_OpenQemuPage}"
+                Icon="{ui:SymbolIcon ArrowDownload24}"
+                Visibility="{Binding Qemu.IsInstalled, Converter={StaticResource InverseBoolToVisibility}}" />
+
+            <ui:InfoBar
+                Margin="0,0,0,12"
+                IsOpen="True"
+                Message="{Binding Message}"
+                Severity="Informational"
+                Visibility="{Binding Message, Converter={StaticResource NullToVisibility}}" />
+
+            <ui:Card Margin="0,0,0,12" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Home_EmptyTitle}" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Text="{loc:Tr Home_EmptyText}" />
+                </StackPanel>
+            </ui:Card>
+
+            <ItemsControl ItemsSource="{Binding Machines}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <ui:Card Margin="0,0,0,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Margin="0,2,16,0" VerticalAlignment="Top" FontSize="28" Symbol="Desktop24" />
+                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding ArchitectureName}" />
+                                    <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding Summary}" />
+                                    <TextBlock Margin="0,4,0,0" FontSize="12" Text="{Binding StatusText}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBox
+                                        Margin="0,6,0,0"
+                                        Padding="0"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        FontFamily="Consolas"
+                                        FontSize="12"
+                                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                        IsReadOnly="True"
+                                        Text="{Binding LastError, Mode=OneWay}"
+                                        TextWrapping="Wrap"
+                                        Visibility="{Binding LastError, Converter={StaticResource NullToVisibility}}" />
+                                </StackPanel>
+                                <WrapPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <ui:Button
+                                        Margin="0,0,4,0"
+                                        Appearance="Primary"
+                                        Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Content="{loc:Tr Vm_Start}"
+                                        Icon="{ui:SymbolIcon Play24}"
+                                        Visibility="{Binding IsStopped, Converter={StaticResource BoolToVisibility}}" />
+                                    <ui:Button
+                                        Margin="0,0,4,0"
+                                        Command="{Binding DataContext.ShutdownCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Content="{loc:Tr Vm_Shutdown}"
+                                        Icon="{ui:SymbolIcon Power24}"
+                                        Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                                    <ui:Button
+                                        Margin="0,0,4,0"
+                                        Command="{Binding DataContext.PauseCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ui:SymbolIcon Pause24}"
+                                        ToolTip="{loc:Tr Vm_PauseResume}"
+                                        Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                                    <ui:Button
+                                        Margin="0,0,4,0"
+                                        Command="{Binding DataContext.ResetCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ui:SymbolIcon ArrowClockwise24}"
+                                        ToolTip="{loc:Tr Vm_Reset}"
+                                        Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                                    <ui:Button
+                                        Margin="0,0,4,0"
+                                        Appearance="Danger"
+                                        Command="{Binding DataContext.StopCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ui:SymbolIcon Stop24}"
+                                        ToolTip="{loc:Tr Vm_Stop}"
+                                        Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                                    <ui:Button
+                                        Margin="0,0,4,0"
+                                        Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ui:SymbolIcon Edit24}"
+                                        ToolTip="{loc:Tr Vm_Edit}" />
+                                    <ui:Button
+                                        Margin="0,0,4,0"
+                                        Command="{Binding DataContext.CopyCommandLineCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ui:SymbolIcon Code24}"
+                                        ToolTip="{loc:Tr Vm_CopyCommand}" />
+                                    <ui:Button
+                                        Margin="0,0,4,0"
+                                        Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ui:SymbolIcon FolderOpen24}"
+                                        ToolTip="{loc:Tr Vm_OpenFolder}" />
+                                    <ui:Button
+                                        Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ui:SymbolIcon Delete24}"
+                                        ToolTip="{loc:Tr Vm_Delete}"
+                                        Visibility="{Binding IsStopped, Converter={StaticResource BoolToVisibility}}" />
+                                </WrapPanel>
+                            </Grid>
+                        </ui:Card>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

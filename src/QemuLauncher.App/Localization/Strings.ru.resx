@@ -251,9 +251,12 @@
   <data name="Qemu_Host" xml:space="preserve"><value>Архитектура Windows</value></data>
   <data name="Qemu_HostX64" xml:space="preserve"><value>64-разрядная (x64)</value></data>
   <data name="Qemu_HostArm64" xml:space="preserve"><value>ARM64 (Windows on ARM)</value></data>
-  <data name="Qemu_Flavor" xml:space="preserve"><value>Состав</value></data>
-  <data name="Qemu_FlavorFull" xml:space="preserve"><value>Полный (все эмуляторы)</value></data>
-  <data name="Qemu_FlavorArm32" xml:space="preserve"><value>Лёгкий: только ARM 32-бит / Zynq-7010</value></data>
+  <data name="Qemu_Architecture" xml:space="preserve"><value>Архитектура</value></data>
+  <data name="Qemu_ArchitectureAll" xml:space="preserve"><value>Все архитектуры (полная сборка)</value></data>
+  <data name="Qemu_ArchitectureLite" xml:space="preserve"><value>Лёгкая сборка: только {1} и qemu-img, для {0}.</value></data>
+  <data name="Qemu_ArchitectureFull" xml:space="preserve"><value>У этого источника нет отдельной сборки для {0}: будет скачана полная сборка, {1} в ней есть.</value></data>
+  <data name="Qemu_ArchitecturePortableHint" xml:space="preserve"><value>Для {0}: если в релизе есть лёгкий zip только с {1}, будет скачан он; иначе — полная сборка, в которой он есть.</value></data>
+  <data name="Qemu_ArchitectureMissing" xml:space="preserve"><value>QEMU установлен в {0}, но в нём нет {1}, поэтому {2} не запустится. Выберите другой источник или сборку.</value></data>
   <data name="Qemu_HostX86" xml:space="preserve"><value>32-разрядная (x86)</value></data>
   <data name="Qemu_SourceWeilnetz" xml:space="preserve"><value>qemu.weilnetz.de (ссылка с qemu.org, установщик)</value></data>
   <data name="Qemu_SourcePortable" xml:space="preserve"><value>GitHub Releases (портативный zip)</value></data>

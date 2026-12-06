@@ -72,13 +72,37 @@ public sealed class QemuDownloadsTests
         Assert.Equal("10.1.2", x86.Version);
         const string both = """{ "assets": [ { "name": "qemu-11.1.4-win64-portable.zip", "size": 9, "browser_download_url": "https://e.test/full.zip" }, { "name": "qemu-11.1.4-win64-arm32-portable.zip", "size": 1, "browser_download_url": "https://e.test/lite.zip" } ] }""";
         Assert.Equal("full.zip", QemuDownloader.ParseGitHubPortableRelease(both, QemuHost.X64)!.DownloadUrl.Segments[^1]);
-        var lite = QemuDownloader.ParseGitHubPortableRelease(both, QemuHost.X64, QemuFlavor.Arm32)!;
+        var lite = QemuDownloader.ParseGitHubPortableRelease(both, QemuHost.X64, "arm")!;
         Assert.Equal("lite.zip", lite.DownloadUrl.Segments[^1]);
         Assert.Equal("11.1.4-arm32", lite.FolderName);
-        Assert.Null(QemuDownloader.ParseGitHubPortableRelease(both, QemuHost.Arm64, QemuFlavor.Arm32));
+        Assert.Equal("arm", lite.Target);
+        Assert.Null(QemuDownloader.ParseGitHubPortableRelease(both, QemuHost.Arm64, "arm"));
+
+        // No light zip for this emulator: the full zip holds it.
+        var full = QemuDownloader.ParseGitHubPortableRelease(both, QemuHost.X64, "riscv64")!;
+        Assert.Equal("full.zip", full.DownloadUrl.Segments[^1]);
+        Assert.Null(full.Target);
+        Assert.Equal("11.1.4", full.FolderName);
+
+        // Light zips of other emulators are named after the emulator.
+        const string riscv = """{ "assets": [ { "name": "qemu-11.1.4-win64-portable.zip", "size": 9, "browser_download_url": "https://e.test/full.zip" }, { "name": "qemu-11.1.4-win64-riscv64-portable.zip", "size": 1, "browser_download_url": "https://e.test/rv.zip" } ] }""";
+        var rv = QemuDownloader.ParseGitHubPortableRelease(riscv, QemuHost.X64, "riscv64")!;
+        Assert.Equal("rv.zip", rv.DownloadUrl.Segments[^1]);
+        Assert.Equal("11.1.4-riscv64", rv.FolderName);
+        Assert.Equal("full.zip", QemuDownloader.ParseGitHubPortableRelease(riscv, QemuHost.X64)!.DownloadUrl.Segments[^1]);
         Assert.Equal("https://qemu.weilnetz.de/w32/", QemuDownloader.WeilnetzIndex(QemuHost.X86).ToString());
         Assert.Equal("qemu-w32-setup-20240101.exe", QemuDownloader.ParseWeilnetzIndex("<a href=\"qemu-w32-setup-20240101.exe\">x</a>").Single().FileName);
     }
+
+    [Theory]
+    [InlineData("qemu-system-arm", "arm")]
+    [InlineData("qemu-system-x86_64.exe", "x86_64")]
+    [InlineData("C:/qemu/qemu-system-RISCV64.EXE", "riscv64")]
+    [InlineData("qemu-img", null)]
+    [InlineData("qemu-system-", null)]
+    [InlineData("", null)]
+    public void Emulator_target_comes_from_the_executable(string executable, string? expected) =>
+        Assert.Equal(expected, QemuDownloader.EmulatorTarget(executable));
 
     [Fact]
     public async Task Download_verifies_sha512_and_keeps_nothing_on_mismatch()

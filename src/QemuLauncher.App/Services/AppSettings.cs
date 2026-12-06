@@ -56,8 +56,11 @@ public sealed class AppSettings
     /// <summary>Architecture of the QEMU build to download; null = the one that fits this computer.</summary>
     public QemuLauncher.Core.Qemu.QemuHost? QemuHost { get; set; }
 
-    /// <summary>Portable zip contents: everything or only 32-bit ARM / Zynq.</summary>
-    public QemuLauncher.Core.Qemu.QemuFlavor QemuFlavor { get; set; }
+    /// <summary>
+    /// Id of the architecture profile the downloaded QEMU is for (a light portable zip with only its
+    /// emulator when there is one); null = all architectures.
+    /// </summary>
+    public string? QemuArchitecture { get; set; }
 
     /// <summary>GitHub repository (owner/name) whose "qemu-portable" release holds portable builds.</summary>
     public string PortableRepository { get; set; } = "alexsys87/QemuLauncher";

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
@@ -5,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using QemuLauncher.App.Localization;
 using QemuLauncher.App.Services;
+using QemuLauncher.Core.Machines;
 using QemuLauncher.Core.Qemu;
 
 namespace QemuLauncher.App.ViewModels;
@@ -18,6 +20,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     private readonly DialogService _dialogs;
     private readonly QemuDownloader _downloader;
     private CancellationTokenSource? _cts;
+    private bool _loadingArchitectures;
 
     [ObservableProperty]
     private LocalizedOption<QemuSource> _selectedSource;
@@ -26,7 +29,8 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     private LocalizedOption<QemuHost> _selectedHost;
 
     [ObservableProperty]
-    private LocalizedOption<QemuFlavor> _selectedFlavor;
+    [NotifyPropertyChangedFor(nameof(ArchitectureNote))]
+    private QemuArchitectureChoice? _selectedArchitecture;
 
     [ObservableProperty]
     private string _portableRepository;
@@ -35,7 +39,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     private string _installFolder;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FoundText))]
+    [NotifyPropertyChangedFor(nameof(FoundText), nameof(ArchitectureNote))]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
     private QemuPackage? _found;
 
@@ -73,18 +77,16 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
             new LocalizedOption<QemuHost>(QemuHost.Arm64, "Qemu_HostArm64"),
             new LocalizedOption<QemuHost>(QemuHost.X86, "Qemu_HostX86"),
         ];
-        Flavors =
-        [
-            new LocalizedOption<QemuFlavor>(QemuFlavor.Full, "Qemu_FlavorFull"),
-            new LocalizedOption<QemuFlavor>(QemuFlavor.Arm32, "Qemu_FlavorArm32"),
-        ];
-        _selectedFlavor = Flavors.First(f => f.Value == settings.Settings.QemuFlavor);
         var host = settings.Settings.QemuHost ?? QemuService.DefaultHost;
         _selectedHost = Hosts.First(h => h.Value == host);
         _selectedSource = Sources.First(s => s.Value == settings.Settings.QemuSource);
         _portableRepository = settings.Settings.PortableRepository;
         _installFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "qemu");
+        LoadArchitectures(settings.Settings.QemuArchitecture);
         qemu.PropertyChanged += (_, _) => OnPropertyChanged(string.Empty);
+
+        // A profile added, renamed or removed on the Architectures page shows up here at once.
+        qemu.Catalog.Changed += (_, _) => LoadArchitectures(SelectedArchitecture?.Profile?.Id);
     }
 
     public QemuService Qemu => _qemu;
@@ -93,7 +95,8 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
 
     public IReadOnlyList<LocalizedOption<QemuHost>> Hosts { get; }
 
-    public IReadOnlyList<LocalizedOption<QemuFlavor>> Flavors { get; }
+    /// <summary>"All architectures" and one entry per architecture profile, the user's own included.</summary>
+    public ObservableCollection<QemuArchitectureChoice> Architectures { get; } = [];
 
     public bool IsWeilnetz => SelectedSource.Value == QemuSource.Weilnetz;
 
@@ -113,6 +116,31 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
 
     public string VmsFolder => _manager.VmsFolder;
 
+    /// <summary>
+    /// What the chosen architecture means for the download: the light zip with only its emulator, or the
+    /// full build (every emulator) when no light one is published or the source has only full builds.
+    /// </summary>
+    public string? ArchitectureNote
+    {
+        get
+        {
+            if (SelectedArchitecture is not { Profile: { } profile, Target: { } target })
+            {
+                return null;
+            }
+
+            var exe = "qemu-system-" + target;
+            if (Found is { Target: not null })
+            {
+                return Loc.Format("Qemu_ArchitectureLite", profile.DisplayName, exe);
+            }
+
+            return Found is null && !IsWeilnetz
+                ? Loc.Format("Qemu_ArchitecturePortableHint", profile.DisplayName, exe)
+                : Loc.Format("Qemu_ArchitectureFull", profile.DisplayName, exe);
+        }
+    }
+
     partial void OnSelectedSourceChanged(LocalizedOption<QemuSource> value)
     {
         _settings.Settings.QemuSource = value.Value;
@@ -120,6 +148,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
         Found = null;
         Status = null;
         OnPropertyChanged(nameof(IsWeilnetz));
+        OnPropertyChanged(nameof(ArchitectureNote));
     }
 
     partial void OnSelectedHostChanged(LocalizedOption<QemuHost> value)
@@ -130,9 +159,14 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
         Status = null;
     }
 
-    partial void OnSelectedFlavorChanged(LocalizedOption<QemuFlavor> value)
+    partial void OnSelectedArchitectureChanged(QemuArchitectureChoice? value)
     {
-        _settings.Settings.QemuFlavor = value.Value;
+        if (_loadingArchitectures || value is null)
+        {
+            return;
+        }
+
+        _settings.Settings.QemuArchitecture = value.Profile?.Id;
         _settings.Save();
         Found = null;
         Status = null;
@@ -266,7 +300,14 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
             TryDelete(file);
             if (await _qemu.UseFolderAsync(target))
             {
-                SetStatus(Loc.Format("Qemu_Installed", target), error: false);
+                if (SelectedArchitecture?.Profile is { } profile && _qemu.Installation is { } installed && !installed.Supports(profile))
+                {
+                    SetStatus(Loc.Format("Qemu_ArchitectureMissing", target, profile.ExecutableFileName, profile.DisplayName), error: true);
+                }
+                else
+                {
+                    SetStatus(Loc.Format("Qemu_Installed", target), error: false);
+                }
             }
             else
             {
@@ -319,7 +360,31 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
             throw new ArgumentException(Loc.Get("Qemu_BadRepository"));
         }
 
-        return await _downloader.FindGitHubPortableAsync(parts[0], parts[1], SelectedHost.Value, SelectedFlavor.Value);
+        return await _downloader.FindGitHubPortableAsync(parts[0], parts[1], SelectedHost.Value, SelectedArchitecture?.Target);
+    }
+
+    /// <summary>Fills <see cref="Architectures"/> from the catalog and selects <paramref name="selectedId"/> (null = all).</summary>
+    private void LoadArchitectures(string? selectedId)
+    {
+        _loadingArchitectures = true;
+        try
+        {
+            Architectures.Clear();
+            Architectures.Add(new QemuArchitectureChoice(null));
+            foreach (var profile in _qemu.Catalog.All)
+            {
+                Architectures.Add(new QemuArchitectureChoice(profile));
+            }
+
+            SelectedArchitecture = Architectures.FirstOrDefault(a => a.Profile is { } p && string.Equals(p.Id, selectedId, StringComparison.OrdinalIgnoreCase))
+                                   ?? Architectures[0];
+        }
+        finally
+        {
+            _loadingArchitectures = false;
+        }
+
+        OnPropertyChanged(nameof(ArchitectureNote));
     }
 
     private void SetStatus(string? text, bool error)
@@ -338,4 +403,25 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
         {
         }
     }
+}
+
+/// <summary>An entry of the "Architecture" list on the QEMU page: a profile, or null for all architectures.</summary>
+public sealed class QemuArchitectureChoice : LocalizedViewModel
+{
+    public QemuArchitectureChoice(ArchitectureProfile? profile)
+    {
+        Profile = profile;
+        Target = profile is null ? null : QemuDownloader.EmulatorTarget(profile.Executable);
+    }
+
+    public ArchitectureProfile? Profile { get; }
+
+    /// <summary>The emulator the profile runs ("arm" for qemu-system-arm); null for all architectures.</summary>
+    public string? Target { get; }
+
+    public string Text => Profile is null
+        ? Loc.Get("Qemu_ArchitectureAll")
+        : $"{Profile.DisplayName} — {Profile.ExecutableFileName}";
+
+    public override string ToString() => Text;
 }

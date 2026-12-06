@@ -54,17 +54,24 @@ public sealed class QemuDownloadsTests
               ]
             }
             """;
-        var x64 = QemuDownloader.ParseGitHubPortableRelease(json, arm64Host: false)!;
+        var x64 = QemuDownloader.ParseGitHubPortableRelease(json, QemuHost.X64)!;
         Assert.Equal("10.1.2", x64.Version);
         Assert.Equal("abcdef0000000000000000000000000000000000000000000000000000000000", x64.ExpectedHash);
         Assert.Equal(QemuSource.GitHubPortable, x64.Source);
         Assert.False(x64.IsInstaller);
 
-        var arm = QemuDownloader.ParseGitHubPortableRelease(json, arm64Host: true)!;
+        var arm = QemuDownloader.ParseGitHubPortableRelease(json, QemuHost.Arm64)!;
         Assert.Null(arm.ExpectedHash);
         Assert.Equal(new Uri("https://example.test/arm.zip.sha256"), arm.ChecksumUrl);
 
-        Assert.Null(QemuDownloader.ParseGitHubPortableRelease("""{ "assets": [] }""", false));
+        Assert.Null(QemuDownloader.ParseGitHubPortableRelease("""{ "assets": [] }""", QemuHost.X64));
+        Assert.Null(QemuDownloader.ParseGitHubPortableRelease(json, QemuHost.X86));
+
+        var x86 = QemuDownloader.ParseGitHubPortableRelease(
+            """{ "assets": [ { "name": "qemu-10.1.2-win32-portable.zip", "size": 5, "browser_download_url": "https://example.test/x86.zip" } ] }""", QemuHost.X86)!;
+        Assert.Equal("10.1.2", x86.Version);
+        Assert.Equal("https://qemu.weilnetz.de/w32/", QemuDownloader.WeilnetzIndex(QemuHost.X86).ToString());
+        Assert.Equal("qemu-w32-setup-20240101.exe", QemuDownloader.ParseWeilnetzIndex("<a href=\"qemu-w32-setup-20240101.exe\">x</a>").Single().FileName);
     }
 
     [Fact]

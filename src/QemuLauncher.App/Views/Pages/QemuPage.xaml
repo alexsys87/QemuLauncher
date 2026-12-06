@@ -56,6 +56,15 @@
                         <ComboBox Grid.Column="1" DisplayMemberPath="Text" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" />
                     </Grid>
 
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Host}" />
+                        <ComboBox Grid.Column="1" DisplayMemberPath="Text" ItemsSource="{Binding Hosts}" SelectedItem="{Binding SelectedHost}" />
+                    </Grid>
+
                     <!-- qemu.weilnetz.de: NSIS installer. -->
                     <StackPanel Visibility="{Binding IsWeilnetz, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Margin="0,0,0,8" Style="{StaticResource SecondaryText}" Text="{loc:Tr Qemu_WeilnetzText}" />

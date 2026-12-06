@@ -6,10 +6,10 @@ namespace QemuLauncher.Core.Tests;
 public sealed class CatalogAndStoreTests
 {
     [Fact]
-    public void Built_in_architectures_are_x86_64_aarch64_and_arm()
+    public void Built_in_architectures_are_x86_64_aarch64_arm_and_zynq()
     {
         var catalog = new ArchitectureCatalog(null);
-        Assert.Equal(["x86_64", "aarch64", "arm"], catalog.All.Select(p => p.Id).ToList());
+        Assert.Equal(["x86_64", "aarch64", "arm", "armhf-zynq"], catalog.All.Select(p => p.Id).ToList());
         Assert.True(catalog.All.All(p => p.IsBuiltIn));
         Assert.Equal("qemu-system-arm.exe", catalog.Find("ARM")!.ExecutableFileName);
     }
@@ -29,7 +29,7 @@ public sealed class CatalogAndStoreTests
         catalog.Save(x86);
 
         var reloaded = new ArchitectureCatalog(file);
-        Assert.Equal(["x86_64", "aarch64", "arm", "riscv64"], reloaded.All.Select(p => p.Id).ToList());
+        Assert.Equal(["x86_64", "aarch64", "arm", "armhf-zynq", "riscv64"], reloaded.All.Select(p => p.Id).ToList());
         var overridden = reloaded.Find("x86_64")!;
         Assert.Equal(8192, overridden.DefaultMemoryMb);
         Assert.False(overridden.IsBuiltIn);

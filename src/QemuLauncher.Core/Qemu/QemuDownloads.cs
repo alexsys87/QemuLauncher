@@ -17,6 +17,19 @@ public enum QemuSource
     GitHubPortable,
 }
 
+/// <summary>The Windows build of QEMU to download: what the program that runs QEMU is compiled for.</summary>
+public enum QemuHost
+{
+    /// <summary>64-bit Windows on x86-64.</summary>
+    X64,
+
+    /// <summary>Windows on ARM.</summary>
+    Arm64,
+
+    /// <summary>32-bit Windows (x86).</summary>
+    X86,
+}
+
 public enum HashKind
 {
     Sha256,
@@ -64,9 +77,21 @@ public sealed partial class QemuDownloader
 
     public Uri GitHubApi { get; init; } = new("https://api.github.com/");
 
-    /// <summary>Directory listing with the installers for this host (x64 or ARM64 Windows).</summary>
-    public static Uri WeilnetzIndex(bool arm64Host) =>
-        new(arm64Host ? "https://qemu.weilnetz.de/aarch64/" : "https://qemu.weilnetz.de/w64/");
+    /// <summary>Directory listing with the installers for this host.</summary>
+    public static Uri WeilnetzIndex(QemuHost host) => new(host switch
+    {
+        QemuHost.Arm64 => "https://qemu.weilnetz.de/aarch64/",
+        QemuHost.X86 => "https://qemu.weilnetz.de/w32/",
+        _ => "https://qemu.weilnetz.de/w64/",
+    });
+
+    /// <summary>Suffix of portable zip names ("qemu-&lt;version&gt;-&lt;suffix&gt;-portable.zip").</summary>
+    public static string PortableSuffix(QemuHost host) => host switch
+    {
+        QemuHost.Arm64 => "arm64",
+        QemuHost.X86 => "win32",
+        _ => "win64",
+    };
 
     /// <summary>Installers in an Apache directory listing, newest first.</summary>
     public static IReadOnlyList<(string FileName, DateOnly Date)> ParseWeilnetzIndex(string html)
@@ -119,9 +144,9 @@ public sealed partial class QemuDownloader
     }
 
     /// <summary>The newest installer on qemu.weilnetz.de for this host, or null when the listing has none.</summary>
-    public async Task<QemuPackage?> FindWeilnetzAsync(bool arm64Host, CancellationToken cancellationToken = default)
+    public async Task<QemuPackage?> FindWeilnetzAsync(QemuHost host, CancellationToken cancellationToken = default)
     {
-        var index = WeilnetzIndex(arm64Host);
+        var index = WeilnetzIndex(host);
         string html;
         try
         {
@@ -153,7 +178,7 @@ public sealed partial class QemuDownloader
     }
 
     /// <summary>The portable zip of the "qemu-portable" release in <paramref name="owner"/>/<paramref name="repository"/>.</summary>
-    public async Task<QemuPackage?> FindGitHubPortableAsync(string owner, string repository, bool arm64Host, CancellationToken cancellationToken = default)
+    public async Task<QemuPackage?> FindGitHubPortableAsync(string owner, string repository, QemuHost host, CancellationToken cancellationToken = default)
     {
         var url = new Uri(GitHubApi, $"repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repository)}/releases/tags/{PortableTag}");
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -170,11 +195,11 @@ public sealed partial class QemuDownloader
         }
 
         var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return ParseGitHubPortableRelease(json, arm64Host);
+        return ParseGitHubPortableRelease(json, host);
     }
 
-    /// <summary>Picks "qemu-&lt;version&gt;-win64-portable.zip" (or -arm64-) from a GitHub release JSON.</summary>
-    public static QemuPackage? ParseGitHubPortableRelease(string json, bool arm64Host)
+    /// <summary>Picks "qemu-&lt;version&gt;-win64-portable.zip" (-arm64- or -win32-) from a GitHub release JSON.</summary>
+    public static QemuPackage? ParseGitHubPortableRelease(string json, QemuHost host)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -191,11 +216,11 @@ public sealed partial class QemuDownloader
                 Digest: a.TryGetProperty("digest", out var d) ? d.GetString() : null))
             .ToList();
 
-        var host = arm64Host ? "arm64" : "win64";
+        var hostName = PortableSuffix(host);
         foreach (var asset in all)
         {
             var match = PortableZip().Match(asset.Name);
-            if (!match.Success || match.Groups["host"].Value != host || asset.Url is null)
+            if (!match.Success || match.Groups["host"].Value != hostName || asset.Url is null)
             {
                 continue;
             }
@@ -346,9 +371,9 @@ public sealed partial class QemuDownloader
         }
     }
 
-    [GeneratedRegex(@"href=""(?<file>qemu-(?:w64|arm)-setup-(?<date>\d{8})\.exe)""", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"href=""(?<file>qemu-(?:w64|w32|arm)-setup-(?<date>\d{8})\.exe)""", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex WeilnetzInstaller();
 
-    [GeneratedRegex(@"^qemu-(?<version>\d+\.\d+\.\d+(?:-rc\d+)?)-(?<host>win64|arm64)-portable\.zip$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^qemu-(?<version>\d+\.\d+\.\d+(?:-rc\d+)?)-(?<host>win64|win32|arm64)-portable\.zip$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex PortableZip();
 }

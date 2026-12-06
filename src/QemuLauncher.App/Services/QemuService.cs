@@ -35,6 +35,14 @@ public sealed partial class QemuService : ObservableObject
     /// <summary>The machine running this program is Windows on ARM.</summary>
     public static bool IsArm64Host => RuntimeInformation.OSArchitecture == Architecture.Arm64;
 
+    /// <summary>The QEMU build that fits this machine (used until the user picks another one).</summary>
+    public static QemuHost DefaultHost => RuntimeInformation.OSArchitecture switch
+    {
+        Architecture.Arm64 => QemuHost.Arm64,
+        Architecture.X86 => QemuHost.X86,
+        _ => QemuHost.X64,
+    };
+
     public ArchitectureCatalog Catalog { get; }
 
     public bool IsInstalled => Installation is not null;

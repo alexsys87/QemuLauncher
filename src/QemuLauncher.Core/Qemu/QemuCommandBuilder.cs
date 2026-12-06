@@ -193,6 +193,12 @@ public static class QemuCommandBuilder
             var disk = disks[i];
             Require(disk.Path);
             var id = $"disk{i}";
+            if (diskBuses[i] == StorageBus.Sd)
+            {
+                Add("-drive", $"if=sd,id={id},format={FormatName(disk.Format)},file={Opt(disk.Path)}");
+                continue;
+            }
+
             Add("-drive", $"if=none,id={id},format={FormatName(disk.Format)},file={Opt(disk.Path)}");
             Add("-device", DiskDevice(diskBuses[i], id, needUsb) + Boot());
         }
@@ -205,13 +211,21 @@ public static class QemuCommandBuilder
                 cdromBoot = Boot();
             }
 
-            Add("-drive", $"if=none,id=cd0,media=cdrom,readonly=on,file={Opt(vm.CdromPath!)}");
-            Add("-device", cdBus switch
+            if (cdBus == StorageBus.Sd)
             {
-                StorageBus.Ide => "ide-cd,drive=cd0",
-                StorageBus.Usb when needUsb => "usb-storage,drive=cd0,bus=xhci.0,removable=on",
-                _ => "scsi-cd,drive=cd0,bus=scsi0.0",
-            } + cdromBoot);
+                // No optical drive on such boards: the image is attached as a read-only SD card.
+                Add("-drive", $"if=sd,id=cd0,format=raw,readonly=on,file={Opt(vm.CdromPath!)}");
+            }
+            else
+            {
+                Add("-drive", $"if=none,id=cd0,media=cdrom,readonly=on,file={Opt(vm.CdromPath!)}");
+                Add("-device", cdBus switch
+                {
+                    StorageBus.Ide => "ide-cd,drive=cd0",
+                    StorageBus.Usb when needUsb => "usb-storage,drive=cd0,bus=xhci.0,removable=on",
+                    _ => "scsi-cd,drive=cd0,bus=scsi0.0",
+                } + cdromBoot);
+            }
         }
 
         if (disks.Count == 0 && !hasCdrom && !kernelBoot)
@@ -232,8 +246,17 @@ public static class QemuCommandBuilder
                 netdev.Append(CultureInfo.InvariantCulture, $",hostfwd={forward.Protocol}::{forward.HostPort}-:{forward.GuestPort}");
             }
 
-            Add("-netdev", netdev.ToString());
-            Add("-device", $"{Fallback(vm.NetworkDevice, profile.NetworkDevice)},netdev=net0");
+            var nic = Fallback(vm.NetworkDevice, profile.NetworkDevice);
+            if (nic.Length == 0)
+            {
+                // The board's own NIC (e.g. Zynq's Cadence GEM).
+                Add("-nic", netdev.ToString().Replace(",id=net0", string.Empty, StringComparison.Ordinal));
+            }
+            else
+            {
+                Add("-netdev", netdev.ToString());
+                Add("-device", $"{nic},netdev=net0");
+            }
         }
 
         // Display and video.

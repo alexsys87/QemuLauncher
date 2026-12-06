@@ -251,6 +251,9 @@
   <data name="Qemu_Host" xml:space="preserve"><value>Архитектура Windows</value></data>
   <data name="Qemu_HostX64" xml:space="preserve"><value>64-разрядная (x64)</value></data>
   <data name="Qemu_HostArm64" xml:space="preserve"><value>ARM64 (Windows on ARM)</value></data>
+  <data name="Qemu_Flavor" xml:space="preserve"><value>Состав</value></data>
+  <data name="Qemu_FlavorFull" xml:space="preserve"><value>Полный (все эмуляторы)</value></data>
+  <data name="Qemu_FlavorArm32" xml:space="preserve"><value>Лёгкий: только ARM 32-бит / Zynq-7010</value></data>
   <data name="Qemu_HostX86" xml:space="preserve"><value>32-разрядная (x86)</value></data>
   <data name="Qemu_SourceWeilnetz" xml:space="preserve"><value>qemu.weilnetz.de (ссылка с qemu.org, установщик)</value></data>
   <data name="Qemu_SourcePortable" xml:space="preserve"><value>GitHub Releases (портативный zip)</value></data>

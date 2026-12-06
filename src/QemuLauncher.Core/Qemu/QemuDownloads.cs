@@ -30,6 +30,16 @@ public enum QemuHost
     X86,
 }
 
+/// <summary>What a portable zip holds.</summary>
+public enum QemuFlavor
+{
+    /// <summary>All emulators.</summary>
+    Full,
+
+    /// <summary>Light zip: only qemu-system-arm (32-bit ARM, Zynq-7010 board) and qemu-img.</summary>
+    Arm32,
+}
+
 public enum HashKind
 {
     Sha256,
@@ -48,8 +58,12 @@ public sealed record QemuPackage(
     string? ExpectedHash,
     Uri? ChecksumUrl,
     long? Size,
-    Uri? InfoUrl)
+    Uri? InfoUrl,
+    QemuFlavor Flavor = QemuFlavor.Full)
 {
+    /// <summary>Folder name under the managed QEMU folder: a light zip must not replace the full one of the same version.</summary>
+    public string FolderName => Flavor == QemuFlavor.Arm32 ? Version + "-arm32" : Version;
+
     public bool IsInstaller => FileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
 }
 
@@ -178,7 +192,7 @@ public sealed partial class QemuDownloader
     }
 
     /// <summary>The portable zip of the "qemu-portable" release in <paramref name="owner"/>/<paramref name="repository"/>.</summary>
-    public async Task<QemuPackage?> FindGitHubPortableAsync(string owner, string repository, QemuHost host, CancellationToken cancellationToken = default)
+    public async Task<QemuPackage?> FindGitHubPortableAsync(string owner, string repository, QemuHost host, QemuFlavor flavor = QemuFlavor.Full, CancellationToken cancellationToken = default)
     {
         var url = new Uri(GitHubApi, $"repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repository)}/releases/tags/{PortableTag}");
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -195,11 +209,11 @@ public sealed partial class QemuDownloader
         }
 
         var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return ParseGitHubPortableRelease(json, host);
+        return ParseGitHubPortableRelease(json, host, flavor);
     }
 
     /// <summary>Picks "qemu-&lt;version&gt;-win64-portable.zip" (-arm64- or -win32-) from a GitHub release JSON.</summary>
-    public static QemuPackage? ParseGitHubPortableRelease(string json, QemuHost host)
+    public static QemuPackage? ParseGitHubPortableRelease(string json, QemuHost host, QemuFlavor flavor = QemuFlavor.Full)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -220,7 +234,8 @@ public sealed partial class QemuDownloader
         foreach (var asset in all)
         {
             var match = PortableZip().Match(asset.Name);
-            if (!match.Success || match.Groups["host"].Value != hostName || asset.Url is null)
+            var assetFlavor = match.Groups["lite"].Success ? QemuFlavor.Arm32 : QemuFlavor.Full;
+            if (!match.Success || match.Groups["host"].Value != hostName || assetFlavor != flavor || asset.Url is null)
             {
                 continue;
             }
@@ -238,7 +253,8 @@ public sealed partial class QemuDownloader
                 hash,
                 checksum.Url is null ? null : new Uri(checksum.Url),
                 asset.Size,
-                info);
+                info,
+                flavor);
         }
 
         return null;
@@ -374,6 +390,6 @@ public sealed partial class QemuDownloader
     [GeneratedRegex(@"href=""(?<file>qemu-(?:w64|w32|arm)-setup-(?<date>\d{8})\.exe)""", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex WeilnetzInstaller();
 
-    [GeneratedRegex(@"^qemu-(?<version>\d+\.\d+\.\d+(?:-rc\d+)?)-(?<host>win64|win32|arm64)-portable\.zip$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^qemu-(?<version>\d+\.\d+\.\d+(?:-rc\d+)?)-(?<host>win64|win32|arm64)(?<lite>-arm32)?-portable\.zip$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex PortableZip();
 }

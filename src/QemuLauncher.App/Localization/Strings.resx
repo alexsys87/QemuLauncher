@@ -251,6 +251,9 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Qemu_Host" xml:space="preserve"><value>Windows architecture</value></data>
   <data name="Qemu_HostX64" xml:space="preserve"><value>64-bit (x64)</value></data>
   <data name="Qemu_HostArm64" xml:space="preserve"><value>ARM64 (Windows on ARM)</value></data>
+  <data name="Qemu_Flavor" xml:space="preserve"><value>Contents</value></data>
+  <data name="Qemu_FlavorFull" xml:space="preserve"><value>Full (all emulators)</value></data>
+  <data name="Qemu_FlavorArm32" xml:space="preserve"><value>Light: only ARM 32-bit / Zynq-7010</value></data>
   <data name="Qemu_HostX86" xml:space="preserve"><value>32-bit (x86)</value></data>
   <data name="Qemu_SourceWeilnetz" xml:space="preserve"><value>qemu.weilnetz.de (official link, installer)</value></data>
   <data name="Qemu_SourcePortable" xml:space="preserve"><value>GitHub Releases (portable zip)</value></data>

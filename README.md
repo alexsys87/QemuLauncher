@@ -31,6 +31,8 @@ MSI-установщик, автообновление из релизов GitHu
 
 Первый запуск сборки QEMU: Actions → **qemu-portable** → Run workflow (дальше раз в месяц сам).
 
+Как запустить образ SD-карты (`image.img`) платы на Zynq-7010: [docs/zynq-7010-sd-image.md](docs/zynq-7010-sd-image.md).
+
 ## Сборка
 
 Нужен .NET SDK (см. `global.json`); для обоих целевых фреймворков поставьте SDK всех используемых версий.

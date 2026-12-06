@@ -195,6 +195,15 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Editor_SerialConsoleHint" xml:space="preserve"><value>The program's console window can copy and paste text and keeps the whole output (console.log in the VM folder). It opens when the VM starts and from the Console button.</value></data>
   <data name="Editor_ConsolePort" xml:space="preserve"><value>Console serial port</value></data>
   <data name="Editor_ConsolePortHint" xml:space="preserve"><value>QEMU's serial0, serial1…: on Zynq 0 = UART0, 1 = UART1 (the console of most boards).</value></data>
+  <data name="Editor_TelnetPort" xml:space="preserve"><value>Telnet port</value></data>
+  <data name="Editor_TelnetPortPlaceholder" xml:space="preserve"><value>off</value></data>
+  <data name="Editor_TelnetPortHint" xml:space="preserve"><value>Shares the console over Telnet on 127.0.0.1 at this port, e.g. 4321: connect SmarTTY (Quick telnet connection 127.0.0.1:4321), PuTTY or telnet. The console window keeps working. Empty = off.</value></data>
+  <data name="Editor_BadTelnetPort" xml:space="preserve"><value>Telnet port "{0}" is not a number from 1 to 65535.</value></data>
+  <data name="Editor_OpenConsoleWindow" xml:space="preserve"><value>Open the console window</value></data>
+  <data name="Editor_OpenConsoleWindowHint" xml:space="preserve"><value>When the VM starts. Turn off if you work in a Telnet terminal; the Console button still opens it.</value></data>
+  <data name="Vm_TelnetAddress" xml:space="preserve"><value>Telnet: {0}</value></data>
+  <data name="Vm_TelnetHint" xml:space="preserve"><value>The serial console over Telnet: in SmarTTY, Quick telnet connection with this address (or SmarTTY.exe /telnet:address).</value></data>
+  <data name="Vm_TelnetPortTaken" xml:space="preserve"><value>The console is not shared over Telnet: port {0} is taken (another VM or program). Choose another port in the VM settings.</value></data>
   <data name="Editor_Advanced" xml:space="preserve"><value>Advanced</value></data>
   <data name="Editor_ExtraArgs" xml:space="preserve"><value>Extra QEMU arguments</value></data>
   <data name="Editor_ExtraArgsHint" xml:space="preserve"><value>Appended as is, e.g. -device virtio-rng-pci -serial stdio</value></data>

@@ -17,6 +17,7 @@ public sealed class VmProcess : IDisposable
     private readonly LinkedList<string> _recent = new();
     private readonly object _sync = new();
     private QmpClient? _qmp;
+    private TelnetConsoleServer? _telnet;
 
     private VmProcess(Process process, int qmpPort, StreamWriter? log)
     {
@@ -28,6 +29,18 @@ public sealed class VmProcess : IDisposable
 
     /// <summary>The guest's serial console when the VM uses the built-in console, else null.</summary>
     public SerialConsole? Console { get; private set; }
+
+    /// <summary>The console shared over Telnet (see <see cref="OpenTelnet"/>), else null.</summary>
+    public TelnetConsoleServer? Telnet
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _telnet;
+            }
+        }
+    }
 
     /// <summary>Raised on a thread-pool thread after QEMU has exited and its output is read.</summary>
     public event EventHandler? Exited;
@@ -140,6 +153,25 @@ public sealed class VmProcess : IDisposable
         return vm;
     }
 
+    /// <summary>
+    /// Shares the serial console over Telnet on 127.0.0.1 (for SmarTTY and other terminals), on
+    /// <paramref name="port"/> or, with 0, any free port. Returns the server already running if there is
+    /// one. Null when the VM has no built-in console.
+    /// </summary>
+    /// <exception cref="SocketException">The port is taken.</exception>
+    public TelnetConsoleServer? OpenTelnet(int port = 0)
+    {
+        if (Console is not { } console || HasExitedSafe)
+        {
+            return null;
+        }
+
+        lock (_sync)
+        {
+            return _telnet ??= new TelnetConsoleServer(console, port);
+        }
+    }
+
     /// <summary>Asks the guest to shut down (ACPI power button).</summary>
     public async Task PowerdownAsync(CancellationToken cancellationToken = default) =>
         await (await QmpAsync(cancellationToken).ConfigureAwait(false)).SystemPowerdownAsync(cancellationToken).ConfigureAwait(false);
@@ -207,6 +239,7 @@ public sealed class VmProcess : IDisposable
 
     public void Dispose()
     {
+        Telnet?.Dispose();
         Console?.Dispose();
         _qmp?.Dispose();
         _process.Dispose();
@@ -273,6 +306,8 @@ public sealed class VmProcess : IDisposable
             }
         }
 
+        // Terminals see the connection close, as with a real serial-over-network server going away.
+        Telnet?.Dispose();
         Exited?.Invoke(this, EventArgs.Empty);
     }
 }

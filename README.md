@@ -23,6 +23,10 @@ MSI-установщик, автообновление из релизов GitHu
   весь вывод пишется в `console.log`. QEMU отдаёт порт на `127.0.0.1` (`-serial tcp:…,server=on,wait=on`) и ждёт
   подключения программы, так что ни одна строка загрузки не теряется. Терминал — [xterm.js](https://xtermjs.org/)
   (MIT) в Microsoft Edge WebView2 Runtime; без WebView2 показывается простая текстовая консоль.
+- **Консоль по Telnet**: ту же консоль можно открыть в [SmarTTY](https://github.com/alexsys87/SmarTTY), PuTTY
+  или `telnet` — у машины задаётся «Порт Telnet» (например `4321`), и любой терминал подключается к
+  `127.0.0.1:4321` (в SmarTTY: `SmarTTY.exe "/telnet:127.0.0.1:4321"`). Окно консоли программы работает
+  одновременно с терминалами. Инструкция: [docs/smartty.md](docs/smartty.md).
 - **QEMU**: автопоиск (`Program Files\qemu`, PATH, MSYS2), выбор папки, загрузка и установка:
   - **qemu.weilnetz.de** — официальные сборки для Windows, на которые ссылается qemu.org (установщик NSIS,
     проверка SHA-512, тихая установка `/S /D=…`, для Windows on ARM — каталог `aarch64/`, для 32-разрядной Windows — `w32/`; архитектуру выбирают в списке «Архитектура Windows»);

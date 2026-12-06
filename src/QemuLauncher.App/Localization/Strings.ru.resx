@@ -195,6 +195,15 @@
   <data name="Editor_SerialConsoleHint" xml:space="preserve"><value>Окно консоли программы умеет копировать и вставлять текст и хранит весь вывод (console.log в папке машины). Оно открывается при запуске машины и кнопкой «Консоль».</value></data>
   <data name="Editor_ConsolePort" xml:space="preserve"><value>Порт консоли</value></data>
   <data name="Editor_ConsolePortHint" xml:space="preserve"><value>serial0, serial1… в QEMU: на Zynq 0 = UART0, 1 = UART1 (консоль большинства плат).</value></data>
+  <data name="Editor_TelnetPort" xml:space="preserve"><value>Порт Telnet</value></data>
+  <data name="Editor_TelnetPortPlaceholder" xml:space="preserve"><value>выключен</value></data>
+  <data name="Editor_TelnetPortHint" xml:space="preserve"><value>Консоль доступна по Telnet на 127.0.0.1 на этом порту, например 4321: подключайте SmarTTY (Quick telnet connection 127.0.0.1:4321), PuTTY или telnet. Окно консоли при этом работает. Пусто — выключено.</value></data>
+  <data name="Editor_BadTelnetPort" xml:space="preserve"><value>Порт Telnet «{0}» — не число от 1 до 65535.</value></data>
+  <data name="Editor_OpenConsoleWindow" xml:space="preserve"><value>Открывать окно консоли</value></data>
+  <data name="Editor_OpenConsoleWindowHint" xml:space="preserve"><value>При запуске машины. Выключите, если работаете в Telnet-терминале; кнопка «Консоль» всё равно его откроет.</value></data>
+  <data name="Vm_TelnetAddress" xml:space="preserve"><value>Telnet: {0}</value></data>
+  <data name="Vm_TelnetHint" xml:space="preserve"><value>Последовательная консоль по Telnet: в SmarTTY — Quick telnet connection с этим адресом (или SmarTTY.exe /telnet:адрес).</value></data>
+  <data name="Vm_TelnetPortTaken" xml:space="preserve"><value>Консоль не открыта по Telnet: порт {0} занят (другой машиной или программой). Выберите другой порт в настройках машины.</value></data>
   <data name="Editor_Advanced" xml:space="preserve"><value>Дополнительно</value></data>
   <data name="Editor_ExtraArgs" xml:space="preserve"><value>Доп. аргументы QEMU</value></data>
   <data name="Editor_ExtraArgsHint" xml:space="preserve"><value>Добавляются как есть, например -device virtio-rng-pci -serial stdio</value></data>

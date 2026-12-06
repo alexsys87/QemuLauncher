@@ -201,7 +201,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
                 UpdatePreview();
             }
         };
-        LoadNew();
+        LoadBlank();
     }
 
     public IReadOnlyList<LocalizedOption<FirmwareMode>> FirmwareOptions { get; }
@@ -227,7 +227,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
     public bool HasNetwork => SelectedNetwork.Value != NetworkMode.None;
 
     /// <summary>Empty form for a new VM (x86-64 by default).</summary>
-    public void LoadNew()
+    public void LoadBlank()
     {
         var profile = _qemu.Catalog.All[0];
         var config = VmConfig.CreateFor(profile, NextName());
@@ -380,7 +380,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
     {
         MachineOptions = profile.Machines;
         CpuOptions = profile.Cpus;
-        AcceleratorOptions = new[] { "auto" }.Concat(profile.Accelerators).Append("tcg").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        AcceleratorOptions = profile.Accelerators.Prepend("auto").Append("tcg").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private void UpdatePreview()

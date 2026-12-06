@@ -123,9 +123,9 @@ public sealed class QemuDownloadsTests
     {
         var info = QemuDownloader.InstallerStartInfo("setup.exe", Path.Combine(Path.GetTempPath(), "My QEMU") + Path.DirectorySeparatorChar);
         Assert.True(info.UseShellExecute);
-        Assert.True(info.Arguments.StartsWith("/S /D=", StringComparison.Ordinal));
+        Assert.StartsWith("/S /D=", info.Arguments, StringComparison.Ordinal);
         Assert.False(info.Arguments.Contains('"'));
-        Assert.True(info.Arguments.EndsWith("My QEMU", StringComparison.Ordinal));
+        Assert.EndsWith("My QEMU", info.Arguments, StringComparison.Ordinal);
     }
 
     private sealed class StubHandler(Dictionary<string, byte[]> files) : HttpMessageHandler

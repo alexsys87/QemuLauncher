@@ -10,6 +10,9 @@ name: qemu-portable
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths: [ '.github/workflows/qemu-portable.yml' ]   # a changed recipe is built and published at once
   schedule:
     - cron: '17 3 1 * *'   # monthly: picks up new QEMU releases from MSYS2
 

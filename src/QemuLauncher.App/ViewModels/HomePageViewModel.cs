@@ -43,7 +43,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
     [RelayCommand]
     private void Create()
     {
-        _editor.LoadNew();
+        _editor.LoadBlank();
         _navigator.Show(typeof(VmEditorPage));
     }
 

@@ -143,7 +143,7 @@ public sealed class QemuCommandBuilderTests
         vm.ExtraArguments = "-append \"oops";
         var cmd = QemuCommandBuilder.Build(vm, Arch("aarch64"), null, "x");
         Assert.False(cmd.CanStart);
-        Assert.True(cmd.Problems.Any(p => p.Kind == ProblemKind.BadExtraArguments));
+        Assert.Contains(cmd.Problems, p => p.Kind == ProblemKind.BadExtraArguments);
     }
 
     [Fact]
@@ -164,12 +164,12 @@ public sealed class QemuCommandBuilderTests
         Assert.Equal(Path.Combine(root, "qemu-system-aarch64.exe"), cmd.Executable);
         Has(cmd, "-drive | if=pflash,format=raw,unit=0,readonly=on,file=" + Path.Combine(root, "share", "edk2-aarch64-code.fd"));
         Assert.Equal(Path.Combine(root, "share", "edk2-arm-vars.fd"), cmd.UefiVarsTemplate);
-        Assert.True(cmd.Problems.Any(p => p.Kind == ProblemKind.FileMissing && p.IsError));
+        Assert.Contains(cmd.Problems, p => p.Kind == ProblemKind.FileMissing && p.IsError);
         Assert.False(cmd.CanStart);
 
         // x86-64 is not in this folder.
         var x86 = QemuCommandBuilder.Build(VmConfig.CreateFor(Arch("x86_64"), "b"), Arch("x86_64"), qemu, temp.Path);
-        Assert.True(x86.Problems.Any(p => p.Kind == ProblemKind.ExecutableMissing));
+        Assert.Contains(x86.Problems, p => p.Kind == ProblemKind.ExecutableMissing);
     }
 
     [Fact]

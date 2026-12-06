@@ -35,7 +35,7 @@ public static class SmokeTest
 
             // The VM editor with every architecture: options, defaults and the command preview.
             window.ShowPage(typeof(VmEditorPage));
-            editor.LoadNew();
+            editor.LoadBlank();
             foreach (var profile in qemu.Catalog.All)
             {
                 editor.SelectedArchitecture = profile;

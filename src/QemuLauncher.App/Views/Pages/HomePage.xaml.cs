@@ -20,13 +20,13 @@ public partial class HomePage : Page
 
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = DroppedImage(e) is not null && !_viewModel.IsImporting ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Effects = _viewModel.CanRunZynqImages && DroppedImage(e) is not null && !_viewModel.IsImporting ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
     private async void OnDrop(object sender, DragEventArgs e)
     {
-        if (DroppedImage(e) is { } path)
+        if (_viewModel.CanRunZynqImages && DroppedImage(e) is { } path)
         {
             e.Handled = true;
             await _viewModel.RunSdImageFileAsync(path);

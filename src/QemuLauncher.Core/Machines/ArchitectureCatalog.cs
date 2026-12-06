@@ -5,20 +5,22 @@ namespace QemuLauncher.Core.Machines;
 
 /// <summary>
 /// Built-in architecture profiles plus the user's own ones (architectures.json). A user profile with
-/// the Id of a built-in one replaces it; removing the user profile brings the built-in back.
+/// the Id of a built-in one replaces it (<see cref="Reset"/> brings the built-in back); a deleted built-in
+/// profile is remembered as hidden until a profile with its Id is saved again.
 /// </summary>
 public sealed partial class ArchitectureCatalog
 {
     private readonly string? _file;
     private readonly List<ArchitectureProfile> _custom;
+    private readonly HashSet<string> _hidden = new(StringComparer.OrdinalIgnoreCase);
 
     public ArchitectureCatalog(string? customFile)
     {
         _file = customFile;
-        _custom = Load(customFile);
+        _custom = Load(customFile, _hidden);
     }
 
-    /// <summary>Raised after <see cref="Save"/> or <see cref="Remove"/>.</summary>
+    /// <summary>Raised after <see cref="Save"/>, <see cref="Remove"/> or <see cref="Reset"/>.</summary>
     public event EventHandler? Changed;
 
     /// <summary>The architectures enabled out of the box: x86-64, AArch64 and 32-bit ARM (virt) and 32-bit ARM Zynq-7000.</summary>
@@ -186,7 +188,14 @@ public sealed partial class ArchitectureCatalog
             var result = new List<ArchitectureProfile>();
             foreach (var builtIn in BuiltIn)
             {
-                result.Add(_custom.FirstOrDefault(c => SameId(c.Id, builtIn.Id)) ?? builtIn);
+                if (_custom.FirstOrDefault(c => SameId(c.Id, builtIn.Id)) is { } custom)
+                {
+                    result.Add(custom);
+                }
+                else if (!_hidden.Contains(builtIn.Id))
+                {
+                    result.Add(builtIn);
+                }
             }
 
             result.AddRange(_custom.Where(c => !BuiltIn.Any(b => SameId(b.Id, c.Id))));
@@ -215,14 +224,40 @@ public sealed partial class ArchitectureCatalog
         var copy = profile.Clone();
         copy.IsBuiltIn = false;
         _custom.RemoveAll(c => SameId(c.Id, copy.Id));
-        _custom.Add(copy);
+        _hidden.Remove(copy.Id);
+        if (BuiltIn.FirstOrDefault(b => SameId(b.Id, copy.Id)) is not { } builtIn || !SameSettings(builtIn, copy))
+        {
+            // A deleted built-in architecture added back unchanged is the built-in one again, not an override.
+            _custom.Add(copy);
+        }
+
         Persist();
     }
 
-    /// <summary>Removes the user's profile; for an override this restores the built-in one.</summary>
+    /// <summary>
+    /// Deletes the architecture: the user's profile, and for a built-in one also the built-in profile
+    /// (remembered as hidden). Returns false if there is no such architecture.
+    /// </summary>
     public bool Remove(string id)
     {
-        if (_custom.RemoveAll(c => SameId(c.Id, id)) == 0)
+        bool removed = _custom.RemoveAll(c => SameId(c.Id, id)) > 0;
+        if (BuiltIn.Any(b => SameId(b.Id, id)) && _hidden.Add(BuiltIn.First(b => SameId(b.Id, id)).Id))
+        {
+            removed = true;
+        }
+
+        if (removed)
+        {
+            Persist();
+        }
+
+        return removed;
+    }
+
+    /// <summary>Drops the user's changes to a built-in architecture: the built-in profile comes back.</summary>
+    public bool Reset(string id)
+    {
+        if (!BuiltIn.Any(b => SameId(b.Id, id)) || _custom.RemoveAll(c => SameId(c.Id, id)) == 0)
         {
             return false;
         }
@@ -231,20 +266,27 @@ public sealed partial class ArchitectureCatalog
         return true;
     }
 
+    /// <summary>Built-in architectures the user deleted (they can be added again from their template).</summary>
+    public IReadOnlyCollection<string> HiddenBuiltIn => _hidden;
+
     private void Persist()
     {
         if (_file is not null)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_file))!);
             var temp = _file + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(_custom, QemuJson.Options));
+            // A plain list as before when no built-in architecture is deleted, so older versions still read it.
+            var json = _hidden.Count == 0
+                ? JsonSerializer.Serialize(_custom, QemuJson.Options)
+                : JsonSerializer.Serialize(new CatalogFile { Profiles = _custom, HiddenBuiltIn = [.. _hidden.Order(StringComparer.OrdinalIgnoreCase)] }, QemuJson.Options);
+            File.WriteAllText(temp, json);
             File.Move(temp, _file, overwrite: true);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private static List<ArchitectureProfile> Load(string? file)
+    private static List<ArchitectureProfile> Load(string? file, HashSet<string> hidden)
     {
         if (file is null || !File.Exists(file))
         {
@@ -253,7 +295,19 @@ public sealed partial class ArchitectureCatalog
 
         try
         {
-            var list = JsonSerializer.Deserialize<List<ArchitectureProfile>>(File.ReadAllText(file), QemuJson.Options) ?? [];
+            var text = File.ReadAllText(file);
+            List<ArchitectureProfile> list;
+            if (text.TrimStart().StartsWith('['))
+            {
+                list = JsonSerializer.Deserialize<List<ArchitectureProfile>>(text, QemuJson.Options) ?? [];
+            }
+            else
+            {
+                var content = JsonSerializer.Deserialize<CatalogFile>(text, QemuJson.Options);
+                list = content?.Profiles ?? [];
+                hidden.UnionWith((content?.HiddenBuiltIn ?? []).Where(id => BuiltIn.Any(b => SameId(b.Id, id))));
+            }
+
             return list.Where(p => IsValidId(p.Id) && !string.IsNullOrWhiteSpace(p.Executable)).ToList();
         }
         catch (JsonException)
@@ -261,6 +315,17 @@ public sealed partial class ArchitectureCatalog
             return [];
         }
     }
+
+    /// <summary>architectures.json when built-in architectures were deleted.</summary>
+    private sealed class CatalogFile
+    {
+        public List<ArchitectureProfile> Profiles { get; set; } = [];
+
+        public List<string> HiddenBuiltIn { get; set; } = [];
+    }
+
+    private static bool SameSettings(ArchitectureProfile a, ArchitectureProfile b) =>
+        JsonSerializer.Serialize(a, QemuJson.Options) == JsonSerializer.Serialize(b, QemuJson.Options);
 
     private static bool SameId(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 

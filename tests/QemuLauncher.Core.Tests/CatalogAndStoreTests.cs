@@ -36,9 +36,52 @@ public sealed class CatalogAndStoreTests
         Assert.True(ArchitectureCatalog.IsOverride(overridden));
         Assert.Equal(StorageBus.Virtio, reloaded.Find("riscv64")!.DiskBus);
 
-        Assert.True(reloaded.Remove("x86_64"));
+        Assert.True(reloaded.Reset("x86_64"));
         Assert.True(new ArchitectureCatalog(file).Find("x86_64")!.IsBuiltIn);
+        Assert.False(reloaded.Reset("riscv64"));
+
+        Assert.True(reloaded.Remove("riscv64"));
+        Assert.Null(new ArchitectureCatalog(file).Find("riscv64"));
         Assert.False(reloaded.Remove("nope"));
+    }
+
+    [Fact]
+    public void Built_in_architectures_can_be_deleted_and_added_back()
+    {
+        using var temp = new TempDir();
+        var file = temp.File("architectures.json");
+        var catalog = new ArchitectureCatalog(file);
+        var zynq = catalog.Find("armhf-zynq")!.Clone();
+
+        // A changed built-in is deleted completely, not just reset.
+        var changed = zynq.Clone();
+        changed.DefaultMemoryMb = 1024;
+        catalog.Save(changed);
+        Assert.True(catalog.Remove("armhf-zynq"));
+        Assert.Null(catalog.Find("armhf-zynq"));
+        Assert.False(catalog.Remove("armhf-zynq"));
+
+        var reloaded = new ArchitectureCatalog(file);
+        Assert.Equal(["x86_64", "aarch64", "arm"], reloaded.All.Select(p => p.Id).ToList());
+        Assert.Equal(["armhf-zynq"], reloaded.HiddenBuiltIn);
+
+        // Added back from its template unchanged: the built-in profile again, not an override.
+        reloaded.Save(zynq);
+        Assert.True(reloaded.Find("armhf-zynq")!.IsBuiltIn);
+        Assert.Empty(new ArchitectureCatalog(file).HiddenBuiltIn);
+        Assert.StartsWith("[", File.ReadAllText(file).TrimStart(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Old_architectures_file_without_deleted_list_still_loads()
+    {
+        using var temp = new TempDir();
+        var file = temp.File("architectures.json");
+        var riscv = ArchitectureCatalog.Templates.First(t => t.Id == "riscv64");
+        File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(new[] { riscv }, QemuJson.Options));
+        var catalog = new ArchitectureCatalog(file);
+        Assert.NotNull(catalog.Find("riscv64"));
+        Assert.Equal(5, catalog.All.Count);
     }
 
     [Theory]

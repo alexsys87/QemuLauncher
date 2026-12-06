@@ -24,7 +24,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <ListBox Margin="0,0,16,0" VerticalAlignment="Top" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}">
+                <StackPanel Margin="0,0,16,0" VerticalAlignment="Top">
+                <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="0,4">
@@ -48,6 +49,16 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+                <ui:Button
+                    Margin="0,8,0,0"
+                    HorizontalAlignment="Stretch"
+                    Appearance="Danger"
+                    Command="{Binding RemoveCommand}"
+                    Content="{loc:Tr Arch_DeleteSelected}"
+                    Icon="{ui:SymbolIcon Delete24}"
+                    ToolTip="{loc:Tr Arch_DeleteHint}"
+                    Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
 
                 <ui:Card Grid.Column="1" VerticalAlignment="Top">
                     <StackPanel>
@@ -206,7 +217,8 @@
                         <WrapPanel>
                             <ui:Button Margin="0,0,8,8" Appearance="Primary" Command="{Binding SaveCommand}" Content="{loc:Tr Arch_Save}" Icon="{ui:SymbolIcon Save24}" />
                             <ui:Button Margin="0,0,8,8" Command="{Binding QueryQemuCommand}" Content="{loc:Tr Editor_QueryQemu}" Icon="{ui:SymbolIcon Search24}" />
-                            <ui:Button Margin="0,0,8,8" Appearance="Danger" Command="{Binding RemoveCommand}" Content="{loc:Tr Arch_DeleteOrReset}" Icon="{ui:SymbolIcon Delete24}" Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
+                            <ui:Button Margin="0,0,8,8" Command="{Binding ResetCommand}" Content="{loc:Tr Arch_ResetButton}" Icon="{ui:SymbolIcon ArrowReset24}" Visibility="{Binding CanReset, Converter={StaticResource BoolToVisibility}}" />
+                            <ui:Button Margin="0,0,8,8" Appearance="Danger" Command="{Binding RemoveCommand}" Content="{loc:Tr Arch_Delete}" Icon="{ui:SymbolIcon Delete24}" Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
                         </WrapPanel>
                     </StackPanel>
                 </ui:Card>

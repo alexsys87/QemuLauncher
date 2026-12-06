@@ -195,6 +195,18 @@ public sealed class ZynqSdImageTests
         Assert.Contains("-smp 2", Qemu.QemuCommandBuilder.Build(vm, Zynq, null, Path.GetTempPath()).ToCommandLine());
     }
 
+    [Theory]
+    [InlineData("raspberrypi", "Raspberry Pi")]
+    [InlineData("beaglebone", "TI AM335x BeagleBone Black")]
+    public void Card_of_another_board_is_refused(string fixture, string board)
+    {
+        // The button is only for Zynq-7000: another board's card must not become a Zynq VM.
+        using var disk = Fixture(fixture);
+        var image = ZynqSdImage.Analyze(disk, fixture + ".img");
+        Assert.Equal(SdImageError.OtherBoard, image.Error);
+        Assert.Equal(board, image.ErrorDetail);
+    }
+
     [Fact]
     public void Not_a_disk_image_is_reported()
     {

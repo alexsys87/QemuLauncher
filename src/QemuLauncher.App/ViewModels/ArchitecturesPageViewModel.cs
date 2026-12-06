@@ -113,6 +113,9 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
     [ObservableProperty]
     private bool _canRemove;
 
+    [ObservableProperty]
+    private bool _canReset;
+
     public ArchitecturesPageViewModel(QemuService qemu, DialogService dialogs)
     {
         _qemu = qemu;
@@ -208,22 +211,40 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         Show(Loc.Get("Arch_Saved"), error: false);
     }
 
-    /// <summary>Deletes a user profile, or resets an edited built-in one.</summary>
+    /// <summary>Deletes the selected architecture, the user's own or a built-in one (not the last one).</summary>
     [RelayCommand]
     private async Task RemoveAsync()
     {
-        if (Selected?.Profile is not { IsBuiltIn: false } profile)
+        if (Selected?.Profile is not { } profile || Profiles.Count <= 1)
         {
             return;
         }
 
-        bool reset = ArchitectureCatalog.IsOverride(profile);
-        var title = Loc.Get(reset ? "Arch_ResetTitle" : "Arch_DeleteTitle");
-        var message = Loc.Format(reset ? "Arch_ResetMessage" : "Arch_DeleteMessage", profile.DisplayName);
-        if (await _dialogs.ConfirmAsync(title, message, Loc.Get(reset ? "Arch_Reset" : "Arch_Delete"), destructive: true))
+        var builtIn = ArchitectureCatalog.BuiltIn.FirstOrDefault(b => string.Equals(b.Id, profile.Id, StringComparison.OrdinalIgnoreCase));
+        var message = builtIn is null
+            ? Loc.Format("Arch_DeleteMessage", profile.DisplayName)
+            : Loc.Format("Arch_DeleteBuiltInMessage", profile.DisplayName, builtIn.DisplayName);
+        if (await _dialogs.ConfirmAsync(Loc.Get("Arch_DeleteTitle"), message, Loc.Get("Arch_Delete"), destructive: true))
         {
             _qemu.Catalog.Remove(profile.Id);
-            Reload(reset ? profile.Id : null);
+            Reload(null);
+            Show(Loc.Format("Arch_Deleted", profile.DisplayName), error: false);
+        }
+    }
+
+    /// <summary>Drops the user's changes to a built-in architecture.</summary>
+    [RelayCommand]
+    private async Task ResetAsync()
+    {
+        if (Selected?.Profile is not { } profile || !ArchitectureCatalog.IsOverride(profile))
+        {
+            return;
+        }
+
+        if (await _dialogs.ConfirmAsync(Loc.Get("Arch_ResetTitle"), Loc.Format("Arch_ResetMessage", profile.DisplayName), Loc.Get("Arch_Reset"), destructive: true))
+        {
+            _qemu.Catalog.Reset(profile.Id);
+            Reload(profile.Id);
             Message = null;
         }
     }
@@ -287,7 +308,8 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         UefiVars = p.UefiVars ?? string.Empty;
         UefiRequired = p.UefiRequired;
         ExtraArguments = p.ExtraArguments;
-        CanRemove = !isNew && !p.IsBuiltIn;
+        CanRemove = !isNew && Profiles.Count > 1;
+        CanReset = !isNew && ArchitectureCatalog.IsOverride(p);
         Message = null;
         OnPropertyChanged(nameof(CanEditId));
     }

@@ -162,7 +162,26 @@ truncate -s 43M s9.img
 printf 'label: dos\nunit: sectors\nstart=8192, size=69632, type=c, bootable\nstart=77824, size=4096, type=83\nstart=81920, size=4096, type=83\n' | sfdisk -q s9.img
 dd if=s9boot.fat of=s9.img bs=1M seek=4 conv=notrunc status=none
 
-for f in petalinux classic superfloppy s9; do
+# 5. Not Zynq: a Raspberry Pi 2 boot partition (firmware, kernel7.img, bcm2709 dtb, config.txt,
+#    cmdline.txt) and a BeagleBone card with a zImage and its device tree. Both FAT12 without partitions.
+other_dtb() {  # $1 = output, $2 = model, $3 = compatible
+    printf '/dts-v1/;\n/ { #address-cells = <1>; #size-cells = <1>; model = "%s"; compatible = %s;\n  memory@0 { device_type = "memory"; reg = <0x0 0x20000000>; }; };\n' "$2" "$3" \
+        | dtc -q -I dts -O dtb -o "$1" -
+}
+other_dtb bcm2709-rpi-2-b.dtb "Raspberry Pi 2 Model B" '"raspberrypi,2-model-b", "brcm,bcm2836"'
+other_dtb am335x-boneblack.dtb "TI AM335x BeagleBone Black" '"ti,am335x-bone-black", "ti,am33xx"'
+head -c 512 /dev/zero > bootcode.bin; head -c 512 /dev/zero > start.elf
+printf 'arm_64bit=0\n' > config.txt
+printf 'console=serial0,115200 console=tty1 root=PARTUUID=12345678-02 rootfstype=ext4 rootwait\n' > cmdline.txt
+cp zImage kernel7.img
+truncate -s 2M raspberrypi.img
+mkfs.fat -F 12 -n BOOT raspberrypi.img >/dev/null
+mcopy -i raspberrypi.img bootcode.bin start.elf config.txt cmdline.txt kernel7.img bcm2709-rpi-2-b.dtb ::
+truncate -s 2M beaglebone.img
+mkfs.fat -F 12 -n BOOT beaglebone.img >/dev/null
+mcopy -i beaglebone.img zImage am335x-boneblack.dtb ::
+
+for f in petalinux classic superfloppy s9 raspberrypi beaglebone; do
     gzip -9 -n -c "$f.img" > "$out/$f.img.gz"
 done
 ls -la "$out"/*.img.gz

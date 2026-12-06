@@ -251,9 +251,12 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Qemu_Host" xml:space="preserve"><value>Windows architecture</value></data>
   <data name="Qemu_HostX64" xml:space="preserve"><value>64-bit (x64)</value></data>
   <data name="Qemu_HostArm64" xml:space="preserve"><value>ARM64 (Windows on ARM)</value></data>
-  <data name="Qemu_Flavor" xml:space="preserve"><value>Contents</value></data>
-  <data name="Qemu_FlavorFull" xml:space="preserve"><value>Full (all emulators)</value></data>
-  <data name="Qemu_FlavorArm32" xml:space="preserve"><value>Light: only ARM 32-bit / Zynq-7010</value></data>
+  <data name="Qemu_Architecture" xml:space="preserve"><value>Architecture</value></data>
+  <data name="Qemu_ArchitectureAll" xml:space="preserve"><value>All architectures (full build)</value></data>
+  <data name="Qemu_ArchitectureLite" xml:space="preserve"><value>Light build: only {1} and qemu-img, for {0}.</value></data>
+  <data name="Qemu_ArchitectureFull" xml:space="preserve"><value>This source has no separate build for {0}: the full build is downloaded, it contains {1}.</value></data>
+  <data name="Qemu_ArchitecturePortableHint" xml:space="preserve"><value>For {0}: a light zip with only {1} is downloaded when the release has one; otherwise the full build, which contains it.</value></data>
+  <data name="Qemu_ArchitectureMissing" xml:space="preserve"><value>QEMU was installed into {0}, but it has no {1}, so {2} will not start. Choose another source or build.</value></data>
   <data name="Qemu_HostX86" xml:space="preserve"><value>32-bit (x86)</value></data>
   <data name="Qemu_SourceWeilnetz" xml:space="preserve"><value>qemu.weilnetz.de (official link, installer)</value></data>
   <data name="Qemu_SourcePortable" xml:space="preserve"><value>GitHub Releases (portable zip)</value></data>

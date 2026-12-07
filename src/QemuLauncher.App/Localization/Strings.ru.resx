@@ -223,8 +223,8 @@
   <data name="Sd_Reading" xml:space="preserve"><value>Чтение {0}…</value></data>
   <data name="Sd_Error_NoPartitions" xml:space="preserve"><value>{0} — не образ диска: в нём нет ни таблицы разделов, ни файловой системы FAT.{1}</value></data>
   <data name="Sd_Error_NoBootPartition" xml:space="preserve"><value>В {0} нет загрузочного раздела FAT.{1}</value></data>
-  <data name="Sd_Error_NoKernel" xml:space="preserve"><value>В загрузочном разделе {0} нет ядра: zImage, uImage, Image или image.ub.{1}</value></data>
-  <data name="Sd_Error_NoDeviceTree" xml:space="preserve"><value>В загрузочном разделе {0} нет дерева устройств (.dtb или image.ub с ним), а без него Linux на Zynq не запустится.{1}</value></data>
+  <data name="Sd_Error_NoKernel" xml:space="preserve"><value>В загрузочном разделе {0} нет ядра: zImage, uImage, Image или FIT-образа (image.ub, *.itb, fitImage).{1}</value></data>
+  <data name="Sd_Error_NoDeviceTree" xml:space="preserve"><value>В загрузочном разделе {0} нет дерева устройств (.dtb или FIT-образа с ним), а без него Linux на Zynq не запустится.{1}</value></data>
   <data name="Sd_Error_UnsupportedCompression" xml:space="preserve"><value>FIT-образ в {0} сжат методом {1}; поддерживаются только несжатые и gzip.</value></data>
   <data name="Sd_Error_OtherBoard" xml:space="preserve"><value>{0} — не образ Zynq-7000: он для {1}. Так запускаются только образы SD-карт Zynq-7000; для других плат создайте машину вручную.</value></data>
   <data name="Sd_Error_NotZynq7000" xml:space="preserve"><value>{0} — для Zynq UltraScale+ (64-битный ARM), а не для Zynq-7000.{1}</value></data>

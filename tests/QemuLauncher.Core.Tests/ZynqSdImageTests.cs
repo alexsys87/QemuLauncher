@@ -98,6 +98,55 @@ public sealed class ZynqSdImageTests
     }
 
     [Fact]
+    public void Fit_itb_boots_the_configuration_the_boot_script_names()
+    {
+        using var disk = Fixture("fit-itb");
+        var image = ZynqSdImage.Analyze(disk, "fit-itb.img");
+
+        Assert.Null(image.Error);
+        Assert.Equal("zImage", image.Kernel!.FileName);
+        Assert.Equal("fit.itb: kernel-1", image.Kernel.Source);
+
+        // boot.scr: "bootm ${loadaddr}#${fit_config}" with fit_config=conf-2, not the default conf-1.
+        Assert.Equal("fit.itb: fdt-uart1", image.DeviceTreeFile!.Source);
+        Assert.Equal(1, image.ConsoleUart);
+        Assert.Equal(512, image.MemoryMb);
+        Assert.Null(image.Ramdisk);
+        Assert.Equal("console=ttyPS0,115200 earlycon root=/dev/mmcblk0p2 rw rootwait", image.BootArguments);
+        Assert.Contains(SdImageNote.BootBinIgnored, image.Notes);
+    }
+
+    [Fact]
+    public void Fit_image_without_a_boot_script_boots_the_default_configuration()
+    {
+        using var disk = Fixture("fit-itb");
+        var bytes = disk.ToArray();
+        var at = FindName(bytes, "BOOT    SCR"u8.ToArray());
+        "OLDBOOT SCR"u8.CopyTo(bytes.AsSpan(at));
+        using var edited = new MemoryStream(bytes);
+        var image = ZynqSdImage.Analyze(edited, "x.img");
+
+        Assert.Null(image.Error);
+        Assert.Equal("fit.itb: fdt-uart0", image.DeviceTreeFile!.Source);
+        Assert.Equal(0, image.ConsoleUart);
+    }
+
+    [Fact]
+    public void Fit_image_is_found_by_its_content_whatever_its_name()
+    {
+        using var disk = Fixture("fit-itb");
+        var bytes = disk.ToArray();
+        var at = FindName(bytes, "FIT     ITB"u8.ToArray());
+        "LINUX   BIN"u8.CopyTo(bytes.AsSpan(at));
+        using var edited = new MemoryStream(bytes);
+        var image = ZynqSdImage.Analyze(edited, "x.img");
+
+        Assert.Null(image.Error);
+        Assert.Equal("linux.bin: kernel-1", image.Kernel!.Source);
+        Assert.Equal("linux.bin: fdt-uart1", image.DeviceTreeFile!.Source);
+    }
+
+    [Fact]
     public void Fat_volumes_list_and_read_files()
     {
         using var disk = Fixture("petalinux");

@@ -16,8 +16,10 @@
 Программа сама:
 
 - найдёт загрузочный раздел FAT (таблица MBR или GPT, либо FAT на всю карту);
-- возьмёт ядро и дерево устройств: из `image.ub` (FIT-образ PetaLinux, в том числе со сжатым gzip ядром)
-  или из отдельных файлов `zImage` / `uImage` / `Image` и `*.dtb`. Ramdisk (`uramdisk.image.gz`,
+- возьмёт ядро и дерево устройств: из FIT-образа — `image.ub` (PetaLinux), `fit.itb`/`*.itb` (`mkimage -f`),
+  `fitImage` (Yocto) или любого другого файла FIT, в том числе со сжатым gzip ядром. Если в FIT несколько
+  конфигураций, берётся та, что указана в `boot.scr` (`bootm ${loadaddr}#conf-…`), иначе конфигурация
+  по умолчанию. Либо из отдельных файлов `zImage` / `uImage` / `Image` и `*.dtb`. Ramdisk (`uramdisk.image.gz`,
   `uInitrd`, `rootfs.cpio.gz`…) берётся, если его загружает `boot.scr`/`uEnv.txt` или на карте нет
   раздела Linux. Заголовок U-Boot (`mkimage -T ramdisk`) отрезается: QEMU загружает initrd как есть;
 - возьмёт аргументы ядра из `boot.scr`, `uEnv.txt` или `/chosen/bootargs` дерева устройств. Переменные
@@ -97,7 +99,7 @@ qemu-img.exe resize -f raw C:\Zynq\image.img 4G
 Там же посмотрите `uEnv.txt` или `boot.scr`: в строке `bootargs` указаны аргументы ядра,
 которые использует плата.
 
-> **`image.ub` (PetaLinux)** — это FIT-образ, и QEMU его через `-kernel` не загружает. Возьмите
+> **`image.ub` (PetaLinux), `fit.itb`** — это FIT-образ, и QEMU его через `-kernel` не загружает. Возьмите
 > `zImage` и `system.dtb` из `images/linux` вашей сборки PetaLinux. Либо распакуйте их из `image.ub`
 > утилитой `dumpimage` из пакета `u-boot-tools`, например в WSL:
 > `dumpimage -l image.ub` покажет состав, `dumpimage -T flat_dt -p 0 -o zImage image.ub` извлечёт
@@ -192,5 +194,5 @@ qemu-system-arm.exe -name Zynq -machine xilinx-zynq-a9 -accel tcg -cpu cortex-a9
 | Окно консоли пустое, нет ни одной строки | Консоль на другом UART: смените «Порт консоли» (1 = UART1, 0 = UART0) в редакторе машины. |
 | `Kernel panic … VFS: Unable to mount root fs` | Неверный `root=`, или в `.dtb` отключён контроллер `sdhci@e0100000` (SD0). Посмотрите `bootargs` платы, добавьте `rootwait`. |
 | Загрузка зависает на драйвере устройства из PL | Устройства из FPGA в QEMU нет. Отключите его узел в дереве устройств: `status = "disabled";`. Для этого декомпилируйте `.dtb` в `.dts` командой `dtc`, поправьте и соберите обратно. |
-| Не загружается `image.ub` | Это FIT-образ, нужен отдельный `zImage` + `.dtb` (см. шаг 2). |
+| Не загружается `image.ub` / `fit.itb` | Это FIT-образ, нужен отдельный `zImage` + `.dtb` (см. шаг 2). |
 | Нет сети | В `.dtb` должен быть включён `ethernet@e000b000` (GEM0), а его PHY — на адресе MDIO 7 (`ethernet-phy@7 { reg = <7>; }`): QEMU эмулирует PHY только там. При запуске одной кнопкой адрес исправляется сам. Внутри гостя нужен DHCP (`udhcpc -i eth0` или `dhclient eth0`). |

@@ -192,6 +192,27 @@ public sealed class FatVolume
         return result;
     }
 
+    /// <summary>The first bytes of a file (fewer when the file is shorter, at most one cluster).</summary>
+    public byte[] ReadStart(FatEntry file, int count)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (file.IsDirectory || file.FirstCluster < 2 || file.FirstCluster >= _clusterCount + 2)
+        {
+            return [];
+        }
+
+        var result = new byte[(int)Math.Min(Math.Min(count, _clusterSize), file.Size)];
+        var offset = ClusterOffset(file.FirstCluster);
+        if (offset + result.Length > _disk.Length)
+        {
+            return [];
+        }
+
+        _disk.Position = offset;
+        _disk.ReadExactly(result);
+        return result;
+    }
+
     private static string[] Split(string? path) =>
         (path ?? string.Empty).Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
 

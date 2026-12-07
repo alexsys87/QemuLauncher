@@ -181,7 +181,54 @@ truncate -s 2M beaglebone.img
 mkfs.fat -F 12 -n BOOT beaglebone.img >/dev/null
 mcopy -i beaglebone.img zImage am335x-boneblack.dtb ::
 
-for f in petalinux classic superfloppy s9 raspberrypi beaglebone; do
+# 6. A card like those made with mkimage -f or Yocto: FAT32 with fit.itb (a kernel and two device trees; the
+#    default configuration has the console on UART0) and a boot.scr that boots the second configuration by
+#    name (bootm ${loadaddr}#${fit_config}), whose device tree has the console on UART1; a Linux partition.
+cat > fit-itb.its <<'ITS'
+/dts-v1/;
+/ {
+    description = "Zynq FIT";
+    #address-cells = <1>;
+    images {
+        kernel-1 {
+            data = /incbin/("zImage");
+            type = "kernel"; arch = "arm"; os = "linux"; compression = "none";
+            load = <0x8000>; entry = <0x8000>;
+            hash-1 { algo = "sha256"; };
+        };
+        fdt-uart0 {
+            data = /incbin/("board-uart0.dtb");
+            type = "flat_dt"; arch = "arm"; compression = "none";
+        };
+        fdt-uart1 {
+            data = /incbin/("board-uart1.dtb");
+            type = "flat_dt"; arch = "arm"; compression = "none";
+        };
+    };
+    configurations {
+        default = "conf-1";
+        conf-1 { kernel = "kernel-1"; fdt = "fdt-uart0"; };
+        conf-2 { kernel = "kernel-1"; fdt = "fdt-uart1"; };
+    };
+};
+ITS
+mkimage -f fit-itb.its fit.itb >/dev/null
+cat > fit-itb.cmd <<'CMD'
+setenv loadaddr 0x10000000
+setenv fit_config conf-2
+fatload mmc 0 ${loadaddr} fit.itb
+bootm ${loadaddr}#${fit_config}
+CMD
+mkimage -A arm -O linux -T script -C none -n boot -d fit-itb.cmd fit-itb.scr >/dev/null
+truncate -s 33M itbboot.fat
+mkfs.fat -F 32 -n BOOT itbboot.fat >/dev/null
+mcopy -i itbboot.fat BOOT.BIN fit.itb ::
+mcopy -i itbboot.fat fit-itb.scr ::boot.scr
+truncate -s 64M fit-itb.img
+printf 'label: dos\nstart=2048, size=67584, type=c\nstart=69632, type=83\n' | sfdisk -q fit-itb.img
+dd if=itbboot.fat of=fit-itb.img bs=512 seek=2048 conv=notrunc status=none
+
+for f in petalinux classic superfloppy s9 raspberrypi beaglebone fit-itb; do
     gzip -9 -n -c "$f.img" > "$out/$f.img.gz"
 done
 ls -la "$out"/*.img.gz

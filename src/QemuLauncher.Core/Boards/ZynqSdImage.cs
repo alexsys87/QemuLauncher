@@ -93,7 +93,10 @@ public sealed partial class ZynqSdImage
     private static readonly string[] KernelNames = ["zImage", "uImage", "Image", "vmlinuz"];
     private static readonly string[] DeviceTreeNames = ["devicetree.dtb", "system.dtb", "system-top.dtb"];
     private static readonly string[] RamdiskNames = ["uramdisk.image.gz", "rootfs.cpio.gz.u-boot", "rootfs.cpio.gz", "ramdisk.image.gz", "uInitrd", "initrd.img"];
-    private static readonly string[] FitNames = ["image.ub", "fitImage", "image.itb"];
+    private static readonly string[] FitNames = ["image.ub", "image.itb", "fit.itb", "fitImage", "fitImage.itb", "kernel.itb", "linux.itb", "boot.itb"];
+
+    /// <summary>Extensions of FIT images: "image.ub" (PetaLinux), "fit.itb" (mkimage -f), "*.fit".</summary>
+    private static readonly string[] FitExtensions = [".ub", ".itb", ".fit"];
     private static readonly string[] ScriptNames = ["boot.scr", "boot.cmd", "uboot.scr"];
 
     private ZynqSdImage(string imagePath, long imageSize, IReadOnlyList<DiskPartition> partitions)
@@ -284,11 +287,21 @@ public sealed partial class ZynqSdImage
         var referenced = (script ?? string.Empty) + "\n" + (uEnv ?? string.Empty);
         bool IsReferenced(string name) => referenced.Contains(name, StringComparison.OrdinalIgnoreCase);
 
-        // 1. A FIT image (PetaLinux image.ub): kernel + device tree (+ ramdisk) in one file.
-        var fit = Named(FitNames) ?? files.Where(f => f.Entry.Name.EndsWith(".ub", StringComparison.OrdinalIgnoreCase)).Select(f => ((string, FatEntry)?)f).FirstOrDefault();
-        if (fit is { } fitFile && !ReadFit(boot.ReadAll(fitFile.Entry), fitFile.Path))
+        // 1. A FIT image (PetaLinux image.ub, mkimage's fit.itb, Yocto's fitImage): kernel + device tree
+        //    (+ ramdisk) in one file. The one the boot script loads first, then the usual names; any file
+        //    that is a flattened device tree but not a .dtb may be one, whatever its name.
+        var fitConfiguration = FitConfiguration(script, uEnv);
+        foreach (var fitFile in FitCandidates(boot, files, IsReferenced))
         {
-            return;
+            if (!ReadFit(boot.ReadAll(fitFile.Entry), fitFile.Path, fitConfiguration))
+            {
+                return;
+            }
+
+            if (Kernel is not null)
+            {
+                break;
+            }
         }
 
         // 2. Separate files: those the boot script loads first, then the usual names.
@@ -410,8 +423,59 @@ public sealed partial class ZynqSdImage
         }
     }
 
-    /// <summary>Takes kernel, device tree and ramdisk of the default configuration of a FIT image.</summary>
-    private bool ReadFit(byte[] fit, string fileName)
+    /// <summary>
+    /// Files of the boot partition that may be FIT images, the likeliest first: those with a FIT name or
+    /// extension, and any other file that starts like a device tree but is not a .dtb/.dtbo.
+    /// </summary>
+    private static List<(string Path, FatEntry Entry)> FitCandidates(FatVolume boot, List<(string Path, FatEntry Entry)> files, Func<string, bool> isReferenced)
+    {
+        static bool HasFitName(string name) =>
+            FitNames.Contains(name, StringComparer.OrdinalIgnoreCase)
+            || FitExtensions.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase))
+            || name.StartsWith("fitImage", StringComparison.OrdinalIgnoreCase);
+
+        bool StartsLikeDeviceTree(FatEntry entry) =>
+            entry.Size >= 40 && DeviceTree.IsDeviceTree(boot.ReadStart(entry, 40));
+
+        return files
+            .Where(f => f.Entry.Size is > 0 and <= FatVolume.MaxFileSize)
+            .Where(f => HasFitName(f.Entry.Name)
+                        || (!f.Entry.Name.EndsWith(".dtb", StringComparison.OrdinalIgnoreCase)
+                            && !f.Entry.Name.EndsWith(".dtbo", StringComparison.OrdinalIgnoreCase)
+                            && StartsLikeDeviceTree(f.Entry)))
+            .OrderBy(f => isReferenced(f.Entry.Name) ? 0 : 1)
+            .ThenBy(f => Array.FindIndex(FitNames, n => string.Equals(n, f.Entry.Name, StringComparison.OrdinalIgnoreCase)) is var i and >= 0 ? i : FitNames.Length)
+            .ThenBy(f => HasFitName(f.Entry.Name) ? 0 : 1)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The FIT configuration the boot script asks for ("bootm 0x10000000#conf-zynq-zybo.dtb"), with its
+    /// U-Boot variables expanded; null when it boots the default one.
+    /// </summary>
+    private static string? FitConfiguration(string? script, string? uEnv)
+    {
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal);
+        RunAssignments(uEnv, UEnvAssignment(), isScript: false, environment);
+        RunAssignments(script, ScriptAssignment(), isScript: true, environment);
+        string? configuration = null;
+        foreach (Match m in BootmArgument().Matches((uEnv ?? string.Empty) + "\n" + (script ?? string.Empty)))
+        {
+            var address = Variable().Replace(m.Groups["a"].Value, v => environment.GetValueOrDefault(v.Groups["n"].Value, string.Empty));
+            if (address.Split('#') is [_, var name, ..] && name.Length > 0)
+            {
+                configuration = name;
+            }
+        }
+
+        return configuration;
+    }
+
+    /// <summary>
+    /// Takes kernel, device tree and ramdisk of a FIT image's configuration: <paramref name="configurationName"/>
+    /// when it has one by that name, else the default one.
+    /// </summary>
+    private bool ReadFit(byte[] fit, string fileName, string? configurationName = null)
     {
         DtNode root;
         try
@@ -435,12 +499,14 @@ public sealed partial class ZynqSdImage
         }
 
         var configurations = DeviceTree.Find(root, "/configurations");
-        var config = configurations?.Child(configurations.GetString("default") ?? string.Empty) ?? configurations?.Children.FirstOrDefault();
-        DtNode? Image(string property, string type) =>
+        var config = (configurationName is null ? null : configurations?.Child(configurationName))
+                     ?? configurations?.Child(configurations.GetString("default") ?? string.Empty)
+                     ?? configurations?.Children.FirstOrDefault();
+        DtNode? Image(string property, params string[] types) =>
             (config?.GetString(property) is { } name ? images.Child(name) : null)
-            ?? (config is null ? images.Children.FirstOrDefault(i => i.GetString("type") == type) : null);
+            ?? (config is null ? images.Children.FirstOrDefault(i => types.Contains(i.GetString("type"))) : null);
 
-        var kernel = Image("kernel", "kernel");
+        var kernel = Image("kernel", "kernel", "kernel_noload");
         var fdt = Image("fdt", "flat_dt");
         var ramdisk = Image("ramdisk", "ramdisk");
         if (kernel?.GetString("arch") is "arm64" or "aarch64")
@@ -676,6 +742,9 @@ public sealed partial class ZynqSdImage
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Spaces();
+
+    [GeneratedRegex(@"\bbootm\s+(?<a>[^\s;]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex BootmArgument();
 
     [GeneratedRegex(@"console=ttyPS(?<n>\d)", RegexOptions.CultureInvariant)]
     private static partial Regex ConsoleArgument();

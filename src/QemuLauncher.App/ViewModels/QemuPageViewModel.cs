@@ -110,10 +110,12 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
 
     public string FirmwareText => _qemu.Installation?.DataFolder ?? Loc.Get("Qemu_FirmwareMissing");
 
-    public string XilinxFolderText => _qemu.XilinxInstallation?.Root
+    public string XilinxFolderText => _qemu.XilinxQemu?.Root
         ?? (QemuService.CanDownloadXilinx ? Loc.Get("Qemu_XilinxNotInstalled") : Loc.Get("Qemu_XilinxNotForHost"));
 
-    public string XilinxVersionText => _qemu.XilinxInstallation is null ? "—" : _qemu.XilinxVersion ?? Loc.Get("Qemu_VersionUnknown");
+    public string XilinxVersionText => _qemu.XilinxQemu is null
+        ? "—"
+        : (_qemu.XilinxInstallation is null ? _qemu.Version : _qemu.XilinxVersion) ?? Loc.Get("Qemu_VersionUnknown");
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(DownloadXilinxCommand))]
@@ -170,7 +172,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     [RelayCommand]
     private void OpenXilinxFolder()
     {
-        var folder = _qemu.XilinxInstallation?.Root ?? QemuService.XilinxFolder;
+        var folder = _qemu.XilinxQemu?.Root ?? QemuService.XilinxFolder;
         if (Directory.Exists(folder))
         {
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });

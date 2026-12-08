@@ -40,7 +40,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         Machines.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
         Qemu.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(QemuService.Installation) or nameof(QemuService.XilinxInstallation))
+            if (e.PropertyName is nameof(QemuService.Installation) or nameof(QemuService.XilinxQemu))
             {
                 OnPropertyChanged(nameof(CanRunZynqImages));
             }
@@ -110,8 +110,12 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
             return;
         }
 
-        // A VM of an AMD/Xilinx profile: download that QEMU first if it is not there yet.
-        if (_manager.ProfileOf(item.Vm.Config) is { Build: QemuBuild.Xilinx } && !Qemu.IsXilinxInstalled && QemuService.CanDownloadXilinx)
+        // A VM of an AMD/Xilinx profile, or a Zynq-7000 VM that no installed QEMU can run: download AMD/Xilinx's
+        // QEMU first (its qemu-system-aarch64 also has xilinx-zynq-a9).
+        var profile = _manager.ProfileOf(item.Vm.Config);
+        var needsXilinx = profile is { Build: QemuBuild.Xilinx }
+                          || (profile is { Id: ArchitectureCatalog.ZynqId } && Qemu.InstallationFor(profile)?.Supports(profile) != true);
+        if (needsXilinx && !Qemu.IsXilinxInstalled && QemuService.CanDownloadXilinx)
         {
             if (await DownloadXilinxAsync() is { } failure)
             {
@@ -150,9 +154,12 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         }
     }
 
-    /// <summary>The Zynq-7000 profile and the installed QEMU when that QEMU can run it and create overlays.</summary>
+    /// <summary>
+    /// The Zynq-7000 profile (xilinx-zynq-a9) and a QEMU that can run it (qemu-system-arm, or a
+    /// qemu-system-aarch64, AMD/Xilinx's included) and create overlays.
+    /// </summary>
     private (ArchitectureProfile Profile, QemuInstallation Qemu)? UpstreamZynq() =>
-        ZynqProfile is { } profile && Qemu.Installation is { ImageTool: not null } qemu && qemu.Supports(profile)
+        ZynqProfile is { } profile && Qemu.InstallationFor(profile) is { ImageTool: not null } qemu && qemu.Supports(profile)
             ? (profile, qemu)
             : null;
 
@@ -309,7 +316,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
                 {
                     fallback = Loc.Format("Sd_XilinxFallback", failure);
                 }
-                else if (Qemu.XilinxInstallation is { } xilinx && xilinx.Supports(xilinxProfile)
+                else if (Qemu.XilinxQemu is { } xilinx && xilinx.Supports(xilinxProfile)
                          && (xilinx.ImageTool is not null || Qemu.Installation?.ImageTool is not null))
                 {
                     (profile, qemu) = (xilinxProfile, xilinx);
@@ -317,7 +324,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
                 }
                 else
                 {
-                    fallback = Loc.Format("Sd_XilinxFallback", Qemu.XilinxInstallation?.Root ?? QemuService.XilinxFolder);
+                    fallback = Loc.Format("Sd_XilinxFallback", Qemu.XilinxQemu?.Root ?? QemuService.XilinxFolder);
                 }
             }
 

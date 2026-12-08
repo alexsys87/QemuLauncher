@@ -128,7 +128,7 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         _template = ArchitectureCatalog.Templates[0];
         qemu.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(QemuService.Installation) or nameof(QemuService.XilinxInstallation))
+            if (e.PropertyName is nameof(QemuService.Installation) or nameof(QemuService.XilinxQemu))
             {
                 Reload(Selected?.Profile.Id);
             }

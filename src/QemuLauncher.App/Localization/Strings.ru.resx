@@ -220,7 +220,7 @@
   <data name="Filter_Firmware" xml:space="preserve"><value>Прошивки|*.fd;*.bin;*.rom|Все файлы|*.*</value></data>
   <data name="Filter_SdImages" xml:space="preserve"><value>Образы SD-карт Zynq-7000|*.img;*.wic;*.raw;*.sdcard|Все файлы|*.*</value></data>
   <data name="Sd_NoZynqArchitecture" xml:space="preserve"><value>Архитектура Zynq-7000 удалена. Верните её на странице «Архитектуры» (шаблон «ARM 32-bit armhf (Zynq-7010)»).</value></data>
-  <data name="Sd_NeedQemuArm" xml:space="preserve"><value>Для «{1}» нужны {0} и qemu-img. Установите QEMU на странице «QEMU» (Архитектура: {1}).</value></data>
+  <data name="Sd_NeedQemuArm" xml:space="preserve"><value>Для «{1}» нужны {0} (или qemu-system-aarch64.exe) и qemu-img. Скачайте QEMU AMD/Xilinx или установите QEMU на странице «QEMU» (Архитектура: {1}).</value></data>
   <data name="Sd_Reading" xml:space="preserve"><value>Чтение {0}…</value></data>
   <data name="Sd_Error_NoPartitions" xml:space="preserve"><value>{0} — не образ диска: в нём нет ни таблицы разделов, ни файловой системы FAT.{1}</value></data>
   <data name="Sd_Error_NoBootPartition" xml:space="preserve"><value>В {0} нет загрузочного раздела FAT.{1}</value></data>

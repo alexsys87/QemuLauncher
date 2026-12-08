@@ -193,6 +193,36 @@ public sealed class QemuCommandBuilderTests
     }
 
     [Fact]
+    public void Qemu_system_aarch64_runs_the_32_bit_arm_profiles_when_qemu_system_arm_is_missing()
+    {
+        // AMD/Xilinx's zip (and a light AArch64 zip) has only qemu-system-aarch64, which has every board of
+        // qemu-system-arm, xilinx-zynq-a9 included.
+        using var temp = new TempDir();
+        var root = Path.Combine(temp.Path, "qemu-xilinx-2026.2");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "qemu-system-aarch64.exe"), string.Empty);
+        var qemu = QemuInstallation.TryOpen(root)!;
+
+        foreach (var id in new[] { "arm", ArchitectureCatalog.ZynqId, ArchitectureCatalog.ZynqXilinxId, "aarch64" })
+        {
+            Assert.True(qemu.Supports(Arch(id)), id);
+            Assert.Equal("qemu-system-aarch64.exe", qemu.ExecutableFor(Arch(id)));
+        }
+
+        var vm = VmConfig.CreateFor(Arch(ArchitectureCatalog.ZynqId), "zynq");
+        vm.KernelPath = "zImage";
+        var cmd = QemuCommandBuilder.Build(vm, Arch(ArchitectureCatalog.ZynqId), qemu, temp.Path);
+        Assert.Equal(Path.Combine(root, "qemu-system-aarch64.exe"), cmd.Executable);
+        Assert.DoesNotContain(cmd.Problems, p => p.Kind == ProblemKind.ExecutableMissing);
+        Has(cmd, "-machine | xilinx-zynq-a9");
+
+        // With qemu-system-arm there, it is used; x86-64 has no stand-in.
+        File.WriteAllText(Path.Combine(root, "qemu-system-arm.exe"), string.Empty);
+        Assert.Equal("qemu-system-arm.exe", QemuInstallation.TryOpen(root)!.ExecutableFor(Arch(ArchitectureCatalog.ZynqId)));
+        Assert.Null(qemu.ExecutableFor(Arch("x86_64")));
+    }
+
+    [Fact]
     public void Command_line_round_trips_through_windows_quoting()
     {
         string[] args = ["plain", "with space", "quote\"inside", @"C:\path with\", "", @"a\\b"];

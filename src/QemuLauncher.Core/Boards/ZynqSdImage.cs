@@ -371,11 +371,11 @@ public sealed partial class ZynqSdImage
             UBootFiles = UBoot is null ? [] : bootImage!.ExtractFsblLoads(bootBin!);
 
             // U-Boot's SPL as BOOT.BIN (mkimage -T zynqimage) holds no U-Boot: on the board it loads
-            // u-boot.img (u-boot.itb) from the FAT partition. Start that one in place of the SPL.
-            if (UBoot is null && bootImage?.IsEncrypted != true
-                && Named(UBootProperNames) is { } uBootFile && uBootFile.Entry.Size < MaxBootBinSize)
+            // u-boot.img (u-boot.itb) from the FAT partition. Start that one in place of the SPL. It is
+            // found by its header, whatever its name: the usual names are only tried first.
+            if (UBoot is null && bootImage?.IsEncrypted != true)
             {
-                UBoot = UBootProper(boot.ReadAll(uBootFile.Entry), uBootFile.Path);
+                UBoot = FindUBootProper(boot, files);
                 UBootAfterSpl = UBoot is not null;
             }
         }
@@ -684,6 +684,34 @@ public sealed partial class ZynqSdImage
     }
 
     /// <summary>
+    /// U-Boot proper on the boot partition, recognised by its header: a legacy image of type firmware for
+    /// OS U-Boot, or a FIT with such a firmware image. The usual names (u-boot.img...) are tried first.
+    /// </summary>
+    private static LoadableImage? FindUBootProper(FatVolume boot, List<(string Path, FatEntry Entry)> files)
+    {
+        var candidates = files
+            .Where(f => f.Entry.Size is > UBootImage.HeaderSize and < MaxBootBinSize
+                        && !string.Equals(f.Entry.Name, "BOOT.BIN", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => Array.FindIndex(UBootProperNames, n => string.Equals(n, f.Entry.Name, StringComparison.OrdinalIgnoreCase)) is var i and >= 0 ? i : UBootProperNames.Length);
+        foreach (var (path, entry) in candidates)
+        {
+            var head = boot.ReadStart(entry, UBootImage.HeaderSize);
+            var legacy = UBootImage.IsUBootFirmware(head);
+            if (!legacy && !DeviceTree.IsDeviceTree(head))
+            {
+                continue;
+            }
+
+            if (UBootProper(boot.ReadAll(entry), path) is { } uBoot)
+            {
+                return uBoot;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// U-Boot proper as the SPL loads it: a legacy image (type firmware), or a FIT (SPL_LOAD_FIT) whose
     /// configuration names the firmware and its device tree. The SPL puts the device tree right after
     /// U-Boot, where U-Boot looks for it (OF_SEPARATE): the same is done here.
@@ -715,7 +743,8 @@ public sealed partial class ZynqSdImage
                      ?? configurations?.Children.FirstOrDefault();
         var firmware = (config?.GetString("firmware") is { } firmwareName ? images.Child(firmwareName) : null)
                        ?? images.Children.FirstOrDefault(i => i.GetString("type") == "firmware");
-        if (firmware is null || (firmware.GetString("compression") ?? "none") != "none"
+        if (firmware is null || firmware.GetString("type") != "firmware" || firmware.GetString("os") != "u-boot"
+            || (firmware.GetString("compression") ?? "none") != "none"
             || firmware.GetUInt32("load") is not { } load || FitData(data, firmware) is not { } code)
         {
             return null;

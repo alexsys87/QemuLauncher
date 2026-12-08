@@ -462,7 +462,7 @@ public sealed class ZynqSdImageTests
     }
 
     [Fact]
-    public void U_boot_itb_next_to_the_spl_gets_its_device_tree_appended()
+    public void U_boot_fit_next_to_the_spl_is_found_by_its_header_and_gets_its_device_tree_appended()
     {
         using var disk = Fixture("spl-fit");
         var image = ZynqSdImage.Analyze(disk, "spl-fit.img");
@@ -472,7 +472,8 @@ public sealed class ZynqSdImageTests
         Assert.Null(image.Error);
         Assert.False(image.CanBootKernel);
         Assert.True(image.UBootAfterSpl);
-        Assert.Equal("u-boot.itb", image.UBoot!.Name);
+        // Its file has a name of its own: it is found by its header (a FIT with a U-Boot firmware image).
+        Assert.Equal("uboot-s9.bin", image.UBoot!.Name);
         Assert.Equal(0x4000000u, image.UBoot.LoadAddress);
         Assert.Equal(0x4000000u, image.UBoot.EntryAddress);
         var tree = FindTree(image.UBoot.Data);
@@ -484,6 +485,16 @@ public sealed class ZynqSdImageTests
     public void Only_u_boot_firmware_images_are_taken_as_u_boot_proper()
     {
         Assert.Null(UBootImage.Firmware(new byte[200], "u-boot.img"));
+        // A firmware image for another OS (mkimage -O linux -T firmware) is not U-Boot.
+        var other = new byte[128];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(other, UBootImage.Magic);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(other.AsSpan(12), 64);
+        other[28] = 5;
+        other[30] = UBootImage.TypeFirmware;
+        Assert.False(UBootImage.IsUBootFirmware(other));
+        Assert.Null(UBootImage.Firmware(other, "fw.img"));
+        other[28] = UBootImage.OsUBoot;
+        Assert.Equal(64, UBootImage.Firmware(other, "fw.img")!.Data.Length);
         using var disk = Fixture("classic");
         var uImage = ZynqSdImage.Analyze(disk, "c.img").Kernel!.Data;
         Assert.Null(UBootImage.Firmware(uImage, "uImage"));

@@ -15,14 +15,21 @@ public static class UBootImage
     public const byte TypeScript = 6;
     public const byte TypeFirmware = 5;
 
+    /// <summary>Operating system "U-Boot" (header byte 28), as U-Boot's build marks u-boot.img.</summary>
+    public const byte OsUBoot = 17;
+
+    /// <summary>The header of U-Boot proper: a legacy image of type firmware for OS U-Boot.</summary>
+    public static bool IsUBootFirmware(ReadOnlySpan<byte> data) =>
+        IsUImage(data) && data[30] == TypeFirmware && data[28] == OsUBoot;
+
     /// <summary>
     /// U-Boot proper as U-Boot's SPL loads it from the card: u-boot.img as a legacy image (type firmware,
-    /// not compressed) with its load and entry addresses. Null for anything else (a FIT is read by the caller).
+    /// OS U-Boot, not compressed) with its load and entry addresses. Null for anything else (a FIT is read by the caller).
     /// </summary>
     public static LoadableImage? Firmware(byte[] data, string? name)
     {
         ArgumentNullException.ThrowIfNull(data);
-        if (Type(data) != TypeFirmware || data[31] != 0)
+        if (!IsUBootFirmware(data) || data[31] != 0)
         {
             return null;
         }

@@ -245,7 +245,7 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Sd_Note_UBoot" xml:space="preserve"><value>U-Boot from BOOT.BIN is started in place of the FSBL and boots the card as on the board (boot.scr, uEnv.txt, its environment); the FPGA bitstream is not loaded.</value></data>
   <data name="Sd_Note_UBootSpl" xml:space="preserve"><value>BOOT.BIN is U-Boot's SPL, which QEMU cannot run (it sets up the DDR controller QEMU does not have): U-Boot from {0} is started in its place, as the SPL would start it, and boots the card as on the board (boot.scr, uEnv.txt, its environment).</value></data>
   <data name="Sd_Note_UBootPhy" xml:space="preserve"><value>Ethernet may not work: U-Boot gives Linux the card's own device tree, where the PHY is not at address 7 as on QEMU's xilinx-zynq-a9.</value></data>
-  <data name="Sd_Note_NoUBoot" xml:space="preserve"><value>No U-Boot the program can start: BOOT.BIN has none (no BOOT.BIN, encrypted, or not a Zynq-7000 boot image) and there is no u-boot.img next to U-Boot's SPL, so Linux is started directly.</value></data>
+  <data name="Sd_Note_NoUBoot" xml:space="preserve"><value>No U-Boot the program can start: BOOT.BIN has none (no BOOT.BIN, encrypted, or not a Zynq-7000 boot image) and there is no U-Boot proper (u-boot.img) next to U-Boot's SPL, so Linux is started directly.</value></data>
   <data name="Sd_StartedUBoot" xml:space="preserve"><value>"{0}" is created and started through U-Boot ({1}), console on {2}.</value></data>
   <data name="Sd_UBootInBootBin" xml:space="preserve"><value>{0} from BOOT.BIN</value></data>
   <data name="Sd_UBootAfterSpl" xml:space="preserve"><value>{0} from the card, BOOT.BIN is its SPL</value></data>

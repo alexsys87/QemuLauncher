@@ -278,7 +278,8 @@ dd if=ubootboot.fat of=uboot.img bs=512 seek=2048 conv=notrunc status=none
 # 9. U-Boot's SPL as BOOT.BIN (mkimage -T zynqimage), as in the Antminer S9 Alpine images: U-Boot proper
 #    is u-boot.img next to it (legacy image, type firmware: U-Boot with its device tree appended), the
 #    kernel is in fit.itb. spl-fit: the same with U-Boot proper as a FIT (SPL_LOAD_FIT, mkimage -f auto -E,
-#    device tree as a separate image) in u-boot.itb, on a FAT12 card without partitions.
+#    device tree as a separate image) under a name of its own (uboot-s9.bin: found by its header), on a
+#    FAT12 card without partitions.
 python3 - <<'EOF'
 spl = b'\xfe\xff\xff\xea' + b'U-Boot SPL 2026.10 (QemuLauncher fixture)\0'
 open('spl.bin', 'wb').write(spl + bytes((-len(spl)) % 4) + bytes(range(256)) * 4)
@@ -317,7 +318,7 @@ dd if=splboot.fat of=spl.img bs=512 seek=2048 conv=notrunc status=none
 truncate -s 2M spl-fit.img
 mkfs.fat -F 12 -n BOOT spl-fit.img >/dev/null
 mcopy -i spl-fit.img spl-BOOT.BIN ::BOOT.BIN
-mcopy -i spl-fit.img u-boot.itb ::
+mcopy -i spl-fit.img u-boot.itb ::uboot-s9.bin
 mcopy -i spl-fit.img spl.scr ::boot.scr
 mcopy -i spl-fit.img s9.dtb ::devicetree.dtb
 

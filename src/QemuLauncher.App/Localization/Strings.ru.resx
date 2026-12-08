@@ -245,7 +245,7 @@
   <data name="Sd_Note_UBoot" xml:space="preserve"><value>U-Boot из BOOT.BIN запускается вместо FSBL и загружает карту, как на плате (boot.scr, uEnv.txt, своё окружение); битстрим FPGA не загружается.</value></data>
   <data name="Sd_Note_UBootSpl" xml:space="preserve"><value>BOOT.BIN — это SPL U-Boot, который в QEMU не запустить (он настраивает контроллер DDR, которого в QEMU нет): вместо него запускается U-Boot из {0}, как его запустил бы SPL, и загружает карту, как на плате (boot.scr, uEnv.txt, своё окружение).</value></data>
   <data name="Sd_Note_UBootPhy" xml:space="preserve"><value>Ethernet может не работать: U-Boot передаёт Linux дерево устройств с карты, где PHY не на адресе 7, как у xilinx-zynq-a9 в QEMU.</value></data>
-  <data name="Sd_Note_NoUBoot" xml:space="preserve"><value>Нет U-Boot, который программа может запустить: в BOOT.BIN его нет (нет BOOT.BIN, он зашифрован или это не загрузочный образ Zynq-7000), и рядом с SPL нет u-boot.img, поэтому Linux запускается напрямую.</value></data>
+  <data name="Sd_Note_NoUBoot" xml:space="preserve"><value>Нет U-Boot, который программа может запустить: в BOOT.BIN его нет (нет BOOT.BIN, он зашифрован или это не загрузочный образ Zynq-7000), и рядом с SPL нет самого U-Boot (u-boot.img), поэтому Linux запускается напрямую.</value></data>
   <data name="Sd_StartedUBoot" xml:space="preserve"><value>Машина «{0}» создана и запущена через U-Boot ({1}), консоль на {2}.</value></data>
   <data name="Sd_UBootInBootBin" xml:space="preserve"><value>{0} из BOOT.BIN</value></data>
   <data name="Sd_UBootAfterSpl" xml:space="preserve"><value>{0} с карты, BOOT.BIN — его SPL</value></data>

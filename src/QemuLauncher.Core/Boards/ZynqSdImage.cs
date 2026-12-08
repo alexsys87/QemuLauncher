@@ -120,7 +120,20 @@ public sealed partial class ZynqSdImage
 
     public BootFile? Kernel { get; private set; }
 
+    /// <summary>
+    /// The device tree for QEMU's xilinx-zynq-a9: the card's one, with the Ethernet PHY moved to
+    /// <see cref="QemuGemPhyAddress"/> when it is elsewhere (<see cref="SdImageNote.PhyAddressMoved"/>).
+    /// </summary>
     public BootFile? DeviceTreeFile { get; private set; }
+
+    /// <summary>
+    /// The device tree as it is on the card. AMD/Xilinx's arm-generic-fdt-7series takes the PHY address
+    /// from it, so it needs no change.
+    /// </summary>
+    public BootFile? OriginalDeviceTree { get; private set; }
+
+    /// <summary>CPU cores the device tree describes (/cpus/cpu@N); null when it does not say.</summary>
+    public int? CpuCount { get; private set; }
 
     public BootFile? Ramdisk { get; private set; }
 
@@ -193,8 +206,11 @@ public sealed partial class ZynqSdImage
         return result;
     }
 
-    /// <summary>Writes the kernel, device tree and ramdisk into <paramref name="folder"/>.</summary>
-    public (string Kernel, string DeviceTree, string? Ramdisk) WriteBootFiles(string folder)
+    /// <summary>
+    /// Writes the kernel, device tree and ramdisk into <paramref name="folder"/>. <paramref name="movePhy"/>:
+    /// the device tree with the PHY at QEMU's address (xilinx-zynq-a9), else the card's own one.
+    /// </summary>
+    public (string Kernel, string DeviceTree, string? Ramdisk) WriteBootFiles(string folder, bool movePhy = true)
     {
         if (Error is not null || Kernel is null || DeviceTreeFile is null)
         {
@@ -209,7 +225,7 @@ public sealed partial class ZynqSdImage
             return path;
         }
 
-        return (Write(Kernel), Write(DeviceTreeFile), Ramdisk is null ? null : Write(Ramdisk));
+        return (Write(Kernel), Write(movePhy ? DeviceTreeFile : OriginalDeviceTree ?? DeviceTreeFile), Ramdisk is null ? null : Write(Ramdisk));
     }
 
     /// <summary>
@@ -221,9 +237,10 @@ public sealed partial class ZynqSdImage
         ArgumentNullException.ThrowIfNull(profile);
         var config = VmConfig.CreateFor(profile, name);
         config.MemoryMb = MemoryMb ?? profile.DefaultMemoryMb;
-        // One core: with -kernel and -smp 2, xilinx-zynq-a9 writes its secondary-CPU stub over the boot
+        // xilinx-zynq-a9: one core. With -kernel and -smp 2 it writes its secondary-CPU stub over the boot
         // stub at address 0 and QEMU refuses to start ("Some ROM regions are overlapping").
-        config.Cores = 1;
+        // AMD/Xilinx's arm-generic-fdt-7series: the cores of the device tree (Zynq-7000 has one or two).
+        config.Cores = profile.Build == QemuBuild.Xilinx ? Math.Clamp(CpuCount ?? profile.DefaultCores, 1, 2) : 1;
         config.Disks.Add(new VmDisk { Path = sdDisk, Format = sdFormat });
         config.KernelPath = files.Kernel;
         config.DtbPath = files.DeviceTree;
@@ -237,6 +254,13 @@ public sealed partial class ZynqSdImage
         config.UsbTablet = false;
         return config;
     }
+
+    /// <summary>The cpu nodes under /cpus of a device tree; null when there are none.</summary>
+    public static int? CountCpus(DtNode root) =>
+        DeviceTree.Find(root, "/cpus") is { } cpus
+        && cpus.Children.Count(c => c.Name == "cpu" || c.Name.StartsWith("cpu@", StringComparison.Ordinal)) is var n and > 0
+            ? n
+            : null;
 
     private ZynqSdImage Fail(SdImageError error, string? detail = null)
     {
@@ -388,6 +412,8 @@ public sealed partial class ZynqSdImage
             }
 
             MemoryMb = ReadMemoryMb(tree);
+            CpuCount = CountCpus(tree);
+            OriginalDeviceTree = DeviceTreeFile;
             if (MovePhyToQemuAddress(tree, DeviceTreeFile.Data) is { } patched)
             {
                 DeviceTreeFile = DeviceTreeFile with { Data = patched };

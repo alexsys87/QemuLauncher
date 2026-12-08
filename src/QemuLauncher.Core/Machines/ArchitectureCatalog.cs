@@ -23,7 +23,10 @@ public sealed partial class ArchitectureCatalog
     /// <summary>Raised after <see cref="Save"/>, <see cref="Remove"/> or <see cref="Reset"/>.</summary>
     public event EventHandler? Changed;
 
-    /// <summary>The architectures enabled out of the box: x86-64, AArch64 and 32-bit ARM (virt) and 32-bit ARM Zynq-7000.</summary>
+    /// <summary>
+    /// The architectures enabled out of the box: x86-64, AArch64, 32-bit ARM (virt) and the 32-bit ARM Zynq-7000,
+    /// on upstream QEMU and on AMD/Xilinx's QEMU.
+    /// </summary>
     public static IReadOnlyList<ArchitectureProfile> BuiltIn { get; } =
     [
         new()
@@ -100,7 +103,7 @@ public sealed partial class ArchitectureCatalog
         {
             // Xilinx Zynq-7000 (Zynq 7010/7020: dual Cortex-A9, hard-float ABI = "armhf"). The board has no PCI:
             // the SD card is the disk, the built-in Cadence GEM is the NIC, the console is the UART.
-            Id = "armhf-zynq",
+            Id = ZynqId,
             DisplayName = "ARM 32-bit armhf (Zynq-7010)",
             Executable = "qemu-system-arm",
             DefaultMachine = "xilinx-zynq-a9",
@@ -121,7 +124,40 @@ public sealed partial class ArchitectureCatalog
             UefiRequired = false,
             IsBuiltIn = true,
         },
+        new()
+        {
+            // The same Zynq-7000 board on AMD/Xilinx's QEMU: arm-generic-fdt-7series creates the devices from
+            // the board's own device tree (-dtb), so the CPU count, the Ethernet PHY address, I2C and the PL IP
+            // cores QEMU models come from it. Only qemu-system-aarch64 has this machine; it runs the 32-bit
+            // Cortex-A9 all the same. No -cpu: the CPUs are those of the tree. "linux=on" as PetaLinux sets it.
+            Id = ZynqXilinxId,
+            DisplayName = "ARM 32-bit armhf (Zynq-7010, AMD/Xilinx QEMU)",
+            Executable = "qemu-system-aarch64",
+            Build = QemuBuild.Xilinx,
+            DefaultMachine = "arm-generic-fdt-7series,linux=on",
+            Machines = ["arm-generic-fdt-7series,linux=on", "xilinx-zynq-a9"],
+            DefaultCpu = string.Empty,
+            Cpus = [],
+            Accelerators = ["tcg"],
+            DefaultMemoryMb = 512,
+            // Both cores: the secondary-CPU stub is in OCM (0xfffffff0), not over the boot stub at 0.
+            DefaultCores = 2,
+            DiskBus = StorageBus.Sd,
+            CdromBus = StorageBus.Sd,
+            NetworkDevice = string.Empty,
+            VideoDevice = "none",
+            UsbController = string.Empty,
+            UsbInputDevices = [],
+            UefiRequired = false,
+            IsBuiltIn = true,
+        },
     ];
+
+    /// <summary>Id of the built-in Zynq-7000 profile for upstream QEMU (xilinx-zynq-a9 in qemu-system-arm).</summary>
+    public const string ZynqId = "armhf-zynq";
+
+    /// <summary>Id of the built-in Zynq-7000 profile for AMD/Xilinx's QEMU (arm-generic-fdt-7series).</summary>
+    public const string ZynqXilinxId = "armhf-zynq-xilinx";
 
     /// <summary>Starting points offered when the user adds another architecture.</summary>
     public static IReadOnlyList<ArchitectureProfile> Templates { get; } =

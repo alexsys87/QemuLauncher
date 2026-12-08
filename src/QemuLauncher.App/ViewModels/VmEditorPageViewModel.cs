@@ -213,7 +213,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         PropertyChanged += OnAnyPropertyChanged;
         _qemu.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(QemuService.Installation))
+            if (e.PropertyName is nameof(QemuService.Installation) or nameof(QemuService.XilinxInstallation))
             {
                 UpdatePreview();
             }
@@ -434,7 +434,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         }
 
         var config = ToConfig(out var error);
-        var command = QemuCommandBuilder.Build(config, SelectedArchitecture, _qemu.Installation, PlannedFolder);
+        var command = QemuCommandBuilder.Build(config, SelectedArchitecture, _qemu.InstallationFor(SelectedArchitecture), PlannedFolder);
         CommandPreview = command.ToCommandLine();
         var problems = command.Problems.Select(VmManager.Describe).ToList();
         if (error is not null)

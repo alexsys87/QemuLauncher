@@ -9,9 +9,28 @@ public sealed class CatalogAndStoreTests
     public void Built_in_architectures_are_x86_64_aarch64_arm_and_zynq()
     {
         var catalog = new ArchitectureCatalog(null);
-        Assert.Equal(["x86_64", "aarch64", "arm", "armhf-zynq"], catalog.All.Select(p => p.Id).ToList());
+        Assert.Equal(["x86_64", "aarch64", "arm", "armhf-zynq", "armhf-zynq-xilinx"], catalog.All.Select(p => p.Id).ToList());
         Assert.True(catalog.All.All(p => p.IsBuiltIn));
         Assert.Equal("qemu-system-arm.exe", catalog.Find("ARM")!.ExecutableFileName);
+
+        // Only the AMD/Xilinx profile runs on AMD/Xilinx's QEMU: its board model is in qemu-system-aarch64.
+        Assert.Equal(["armhf-zynq-xilinx"], catalog.All.Where(p => p.Build == QemuBuild.Xilinx).Select(p => p.Id));
+        var xilinx = catalog.Find(ArchitectureCatalog.ZynqXilinxId)!;
+        Assert.Equal("qemu-system-aarch64.exe", xilinx.ExecutableFileName);
+        Assert.StartsWith("arm-generic-fdt-7series", xilinx.DefaultMachine, StringComparison.Ordinal);
+        Assert.Equal(2, xilinx.DefaultCores);
+        Assert.Equal(StorageBus.Sd, xilinx.DiskBus);
+    }
+
+    [Fact]
+    public void Build_survives_saving_a_profile()
+    {
+        using var temp = new TempDir();
+        var file = temp.File("architectures.json");
+        var copy = new ArchitectureCatalog(file).Find(ArchitectureCatalog.ZynqXilinxId)!.Clone();
+        copy.Id = "my-zynq";
+        new ArchitectureCatalog(file).Save(copy);
+        Assert.Equal(QemuBuild.Xilinx, new ArchitectureCatalog(file).Find("my-zynq")!.Build);
     }
 
     [Fact]
@@ -29,7 +48,7 @@ public sealed class CatalogAndStoreTests
         catalog.Save(x86);
 
         var reloaded = new ArchitectureCatalog(file);
-        Assert.Equal(["x86_64", "aarch64", "arm", "armhf-zynq", "riscv64"], reloaded.All.Select(p => p.Id).ToList());
+        Assert.Equal(["x86_64", "aarch64", "arm", "armhf-zynq", "armhf-zynq-xilinx", "riscv64"], reloaded.All.Select(p => p.Id).ToList());
         var overridden = reloaded.Find("x86_64")!;
         Assert.Equal(8192, overridden.DefaultMemoryMb);
         Assert.False(overridden.IsBuiltIn);
@@ -62,7 +81,7 @@ public sealed class CatalogAndStoreTests
         Assert.False(catalog.Remove("armhf-zynq"));
 
         var reloaded = new ArchitectureCatalog(file);
-        Assert.Equal(["x86_64", "aarch64", "arm"], reloaded.All.Select(p => p.Id).ToList());
+        Assert.Equal(["x86_64", "aarch64", "arm", "armhf-zynq-xilinx"], reloaded.All.Select(p => p.Id).ToList());
         Assert.Equal(["armhf-zynq"], reloaded.HiddenBuiltIn);
 
         // Added back from its template unchanged: the built-in profile again, not an override.
@@ -81,7 +100,7 @@ public sealed class CatalogAndStoreTests
         File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(new[] { riscv }, QemuJson.Options));
         var catalog = new ArchitectureCatalog(file);
         Assert.NotNull(catalog.Find("riscv64"));
-        Assert.Equal(5, catalog.All.Count);
+        Assert.Equal(6, catalog.All.Count);
     }
 
     [Theory]

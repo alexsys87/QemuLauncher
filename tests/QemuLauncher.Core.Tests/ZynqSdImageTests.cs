@@ -230,6 +230,53 @@ public sealed class ZynqSdImageTests
         var boot = FatVolume.TryOpen(disk, image.Partitions[0].Offset)!;
         var original = DeviceTree.Find(DeviceTree.Parse(boot.ReadAll(boot.Find("devicetree.dtb")!)), "/axi/ethernet@e000b000/ethernet-phy@1")!;
         Assert.Equal(1u, original.GetUInt32("reg"));
+
+        // AMD/Xilinx's arm-generic-fdt-7series reads the PHY address from the device tree: the card's own one.
+        Assert.Equal(boot.ReadAll(boot.Find("devicetree.dtb")!), image.OriginalDeviceTree!.Data);
+        var folder = Path.Combine(Path.GetTempPath(), "zynq-phy-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Assert.Equal(image.OriginalDeviceTree.Data, File.ReadAllBytes(image.WriteBootFiles(folder, movePhy: false).DeviceTree));
+            Assert.Equal(image.DeviceTreeFile.Data, File.ReadAllBytes(image.WriteBootFiles(folder).DeviceTree));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Cores_are_one_on_xilinx_zynq_a9_and_the_device_tree_cpus_on_xilinx_qemu()
+    {
+        using var disk = Fixture("s9");
+        var image = ZynqSdImage.Analyze(disk, "alpine-zynq-s9-persistent.img");
+
+        // The fixture's device tree has no /cpus: the profile's two cores (zynq-7000.dtsi has cpu@0 and cpu@1).
+        Assert.Null(image.CpuCount);
+        var tree = new DtNode(string.Empty);
+        var cpus = new DtNode("cpus");
+        tree.Children.Add(cpus);
+        Assert.Null(ZynqSdImage.CountCpus(tree));
+        cpus.Children.Add(new DtNode("cpu@0"));
+        cpus.Children.Add(new DtNode("idle-states"));
+        Assert.Equal(1, ZynqSdImage.CountCpus(tree));
+        cpus.Children.Add(new DtNode("cpu@1"));
+        Assert.Equal(2, ZynqSdImage.CountCpus(tree));
+
+        var files = ("zImage", "system.dtb", (string?)null);
+        Assert.Equal(1, image.CreateConfig(Zynq, "Board", "sd.qcow2", DiskFormat.Qcow2, files).Cores);
+        var xilinx = ArchitectureCatalog.BuiltIn.First(p => p.Id == ArchitectureCatalog.ZynqXilinxId);
+        var config = image.CreateConfig(xilinx, "Board", "sd.qcow2", DiskFormat.Qcow2, files);
+        Assert.Equal(2, config.Cores);
+        Assert.Equal(xilinx.Id, config.ArchitectureId);
+
+        // arm-generic-fdt-7series: the board comes from -dtb, no -cpu; -smp 2 is fine, the SD card is if=sd.
+        var command = Qemu.QemuCommandBuilder.Build(config, xilinx, null, Path.GetTempPath()).ToCommandLine();
+        Assert.Contains("-machine arm-generic-fdt-7series,linux=on", command);
+        Assert.Contains("-smp 2", command);
+        Assert.DoesNotContain("-cpu", command);
+        Assert.Contains("if=sd", command);
+        Assert.Contains("-dtb", command);
     }
 
     [Fact]

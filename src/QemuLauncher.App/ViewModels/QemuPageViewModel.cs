@@ -110,6 +110,73 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
 
     public string FirmwareText => _qemu.Installation?.DataFolder ?? Loc.Get("Qemu_FirmwareMissing");
 
+    public string XilinxFolderText => _qemu.XilinxInstallation?.Root
+        ?? (QemuService.CanDownloadXilinx ? Loc.Get("Qemu_XilinxNotInstalled") : Loc.Get("Qemu_XilinxNotForHost"));
+
+    public string XilinxVersionText => _qemu.XilinxInstallation is null ? "—" : _qemu.XilinxVersion ?? Loc.Get("Qemu_VersionUnknown");
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DownloadXilinxCommand))]
+    private bool _isXilinxBusy;
+
+    [ObservableProperty]
+    private bool _isXilinxProgressIndeterminate;
+
+    [ObservableProperty]
+    private double _xilinxProgress;
+
+    [ObservableProperty]
+    private string? _xilinxStatus;
+
+    [ObservableProperty]
+    private bool _xilinxStatusIsError;
+
+    private bool CanDownloadXilinx() => !IsXilinxBusy && QemuService.CanDownloadXilinx;
+
+    /// <summary>Downloads AMD/Xilinx's QEMU, or a newer build of it, from the "qemu-xilinx" release.</summary>
+    [RelayCommand(CanExecute = nameof(CanDownloadXilinx))]
+    private async Task DownloadXilinxAsync()
+    {
+        IsXilinxBusy = true;
+        IsXilinxProgressIndeterminate = true;
+        XilinxStatusIsError = false;
+        XilinxStatus = Loc.Get("Sd_XilinxLooking");
+        try
+        {
+            var progress = new Progress<DownloadProgress>(p =>
+            {
+                IsXilinxProgressIndeterminate = p.Fraction is null;
+                XilinxProgress = (p.Fraction ?? 0) * 100;
+                XilinxStatus = Loc.Format("Sd_XilinxDownloading", Formatting.Size(p.BytesReceived), Formatting.Size(p.TotalBytes));
+            });
+            var installed = await _qemu.EnsureXilinxAsync(progress, () =>
+            {
+                IsXilinxProgressIndeterminate = true;
+                XilinxStatus = Loc.Get("Sd_XilinxExtracting");
+            }, update: true);
+            XilinxStatus = Loc.Format("Qemu_XilinxInstalled", installed.Root);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or QemuDownloadException or TaskCanceledException or IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            XilinxStatusIsError = true;
+            XilinxStatus = Loc.Format("Sd_XilinxDownloadFailed", ex.Message);
+        }
+        finally
+        {
+            IsXilinxBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenXilinxFolder()
+    {
+        var folder = _qemu.XilinxInstallation?.Root ?? QemuService.XilinxFolder;
+        if (Directory.Exists(folder))
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+        }
+    }
+
     public string FoundText => Found is null
         ? string.Empty
         : Loc.Format(Found.IsInstaller ? "Qemu_FoundInstaller" : "Qemu_FoundPortable", Found.FileName, Found.Version);
@@ -371,7 +438,8 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
         {
             Architectures.Clear();
             Architectures.Add(new QemuArchitectureChoice(null));
-            foreach (var profile in _qemu.Catalog.All)
+            // AMD/Xilinx's profiles have their own QEMU (the section above), not this download.
+            foreach (var profile in _qemu.Catalog.All.Where(p => p.Build != QemuBuild.Xilinx))
             {
                 Architectures.Add(new QemuArchitectureChoice(profile));
             }

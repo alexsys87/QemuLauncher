@@ -22,6 +22,20 @@ public enum StorageBus
     Sd,
 }
 
+/// <summary>Which QEMU runs an architecture.</summary>
+public enum QemuBuild
+{
+    /// <summary>The QEMU the program is set up with (upstream QEMU: qemu.weilnetz.de, MSYS2, portable zip).</summary>
+    Standard,
+
+    /// <summary>
+    /// AMD/Xilinx's fork of QEMU (github.com/Xilinx/qemu), kept in its own folder next to the standard one.
+    /// It has "arm-generic-fdt-7series": a Zynq-7000 built from the board's device tree (both Cortex-A9
+    /// cores, the Ethernet PHY at its address from the tree, I2C, CAN, some PL IP cores).
+    /// </summary>
+    Xilinx,
+}
+
 /// <summary>
 /// Everything QEMU needs to know about one emulated architecture: which qemu-system-*.exe runs it
 /// and sensible defaults for a new virtual machine. Built-in profiles are in <see cref="ArchitectureCatalog"/>;
@@ -81,6 +95,9 @@ public sealed class ArchitectureProfile
 
     /// <summary>The machine cannot boot from a disk without firmware (true for ARM "virt").</summary>
     public bool UefiRequired { get; set; }
+
+    /// <summary>Which QEMU runs it: the standard one or AMD/Xilinx's fork.</summary>
+    public QemuBuild Build { get; set; } = QemuBuild.Standard;
 
     /// <summary>Appended to every VM of this architecture (before the VM's own extra arguments).</summary>
     public string ExtraArguments { get; set; } = string.Empty;

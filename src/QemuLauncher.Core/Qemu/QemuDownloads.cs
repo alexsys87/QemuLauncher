@@ -15,6 +15,9 @@ public enum QemuSource
 
     /// <summary>A portable zip built by this project's GitHub Actions from MSYS2 packages.</summary>
     GitHubPortable,
+
+    /// <summary>AMD/Xilinx's QEMU built from source by this project's GitHub Actions ("qemu-xilinx" release).</summary>
+    GitHubXilinx,
 }
 
 /// <summary>The Windows build of QEMU to download: what the program that runs QEMU is compiled for.</summary>
@@ -79,6 +82,9 @@ public sealed class QemuDownloadException : Exception
 public sealed partial class QemuDownloader
 {
     public const string PortableTag = "qemu-portable";
+
+    /// <summary>Release with AMD/Xilinx's QEMU for Windows (workflow qemu-xilinx.yml).</summary>
+    public const string XilinxTag = "qemu-xilinx";
 
     private readonly HttpClient _http;
 
@@ -224,9 +230,48 @@ public sealed partial class QemuDownloader
     /// The portable zip of the "qemu-portable" release in <paramref name="owner"/>/<paramref name="repository"/>.
     /// <paramref name="target"/>: the emulator wanted ("arm" for qemu-system-arm), or null for all of them.
     /// </summary>
-    public async Task<QemuPackage?> FindGitHubPortableAsync(string owner, string repository, QemuHost host, string? target = null, CancellationToken cancellationToken = default)
+    public async Task<QemuPackage?> FindGitHubPortableAsync(string owner, string repository, QemuHost host, string? target = null, CancellationToken cancellationToken = default) =>
+        await GetReleaseAsync(owner, repository, PortableTag, cancellationToken).ConfigureAwait(false) is { } json
+            ? ParseGitHubPortableRelease(json, host, target)
+            : null;
+
+    /// <summary>AMD/Xilinx's QEMU from the "qemu-xilinx" release; null when there is none for this host.</summary>
+    public async Task<QemuPackage?> FindGitHubXilinxAsync(string owner, string repository, QemuHost host, CancellationToken cancellationToken = default) =>
+        XilinxHost(host) is null
+            ? null
+            : await GetReleaseAsync(owner, repository, XilinxTag, cancellationToken).ConfigureAwait(false) is { } json
+                ? ParseGitHubXilinxRelease(json, host)
+                : null;
+
+    /// <summary>
+    /// The build of AMD/Xilinx's QEMU a host runs: only x64 is built, and Windows on ARM runs x64 programs;
+    /// null for 32-bit Windows.
+    /// </summary>
+    public static string? XilinxHost(QemuHost host) => host == QemuHost.X86 ? null : PortableSuffix(QemuHost.X64);
+
+    /// <summary>Picks "qemu-xilinx-&lt;version&gt;-win64-portable.zip" from a GitHub release JSON.</summary>
+    public static QemuPackage? ParseGitHubXilinxRelease(string json, QemuHost host)
     {
-        var url = new Uri(GitHubApi, $"repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repository)}/releases/tags/{PortableTag}");
+        if (XilinxHost(host) is not { } hostName)
+        {
+            return null;
+        }
+
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var all = ReadAssets(root);
+        var found = all.Select(a => (Asset: a, Match: XilinxZip().Match(a.Name)))
+            .Where(c => c.Match.Success && c.Asset.Url is not null
+                        && string.Equals(c.Match.Groups["host"].Value, hostName, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(c => Version.TryParse(c.Match.Groups["version"].Value, out var v) ? v : new Version(0, 0))
+            .FirstOrDefault();
+        return found.Asset?.Url is null ? null : ToPackage(QemuSource.GitHubXilinx, root, all, found.Asset, found.Match.Groups["version"].Value, null);
+    }
+
+    /// <summary>The JSON of a release by tag; null when the repository has no such release.</summary>
+    private async Task<string?> GetReleaseAsync(string owner, string repository, string tag, CancellationToken cancellationToken)
+    {
+        var url = new Uri(GitHubApi, $"repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repository)}/releases/tags/{tag}");
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -240,8 +285,7 @@ public sealed partial class QemuDownloader
             throw new QemuDownloadException($"GitHub: {(int)response.StatusCode} {response.ReasonPhrase}");
         }
 
-        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return ParseGitHubPortableRelease(json, host, target);
+        return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -254,19 +298,7 @@ public sealed partial class QemuDownloader
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
-        if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
-        {
-            return null;
-        }
-
-        var all = assets.EnumerateArray()
-            .Select(a => (
-                Name: a.TryGetProperty("name", out var n) ? n.GetString() ?? string.Empty : string.Empty,
-                Url: a.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null,
-                Size: a.TryGetProperty("size", out var s) && s.TryGetInt64(out var size) ? size : (long?)null,
-                Digest: a.TryGetProperty("digest", out var d) ? d.GetString() : null))
-            .ToList();
-
+        var all = ReadAssets(root);
         var hostName = PortableSuffix(host);
         var wanted = string.IsNullOrWhiteSpace(target) ? null : target.Trim().ToLowerInvariant();
         var candidates = all
@@ -287,18 +319,35 @@ public sealed partial class QemuDownloader
         }
 
         var (asset, match, lite) = candidates[index];
+        return ToPackage(QemuSource.GitHubPortable, root, all, asset, match.Groups["version"].Value, lite);
+    }
+
+    private static List<ReleaseAsset> ReadAssets(JsonElement release) =>
+        release.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array
+            ? assets.EnumerateArray()
+                .Select(a => new ReleaseAsset(
+                    a.TryGetProperty("name", out var n) ? n.GetString() ?? string.Empty : string.Empty,
+                    a.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null,
+                    a.TryGetProperty("size", out var s) && s.TryGetInt64(out var size) ? size : null,
+                    a.TryGetProperty("digest", out var d) ? d.GetString() : null))
+                .ToList()
+            : [];
+
+    /// <summary>The package of a release asset; the SHA-256 is GitHub's digest or the "&lt;name&gt;.sha256" / SHA256SUMS asset.</summary>
+    private static QemuPackage ToPackage(QemuSource source, JsonElement release, List<ReleaseAsset> all, ReleaseAsset asset, string version, string? lite)
+    {
         string? hash = asset.Digest is { } digest && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null;
         var checksum = all.FirstOrDefault(c => string.Equals(c.Name, asset.Name + ".sha256", StringComparison.OrdinalIgnoreCase)
                                                || string.Equals(c.Name, "SHA256SUMS", StringComparison.OrdinalIgnoreCase));
-        Uri? info = root.TryGetProperty("html_url", out var html) && Uri.TryCreate(html.GetString(), UriKind.Absolute, out var page) ? page : null;
+        Uri? info = release.TryGetProperty("html_url", out var html) && Uri.TryCreate(html.GetString(), UriKind.Absolute, out var page) ? page : null;
         return new QemuPackage(
-            QemuSource.GitHubPortable,
+            source,
             asset.Name,
             new Uri(asset.Url!),
-            match.Groups["version"].Value,
+            version,
             HashKind.Sha256,
             hash,
-            checksum.Url is null ? null : new Uri(checksum.Url),
+            checksum?.Url is null ? null : new Uri(checksum.Url),
             asset.Size,
             info,
             lite);
@@ -431,9 +480,15 @@ public sealed partial class QemuDownloader
         }
     }
 
+    [GeneratedRegex(@"^qemu-xilinx-(?<version>\d+(?:\.\d+)+)-(?<host>win64|win32|arm64)-portable\.zip$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex XilinxZip();
+
     [GeneratedRegex(@"href=""(?<file>qemu-(?:w64|w32|arm)-setup-(?<date>\d{8})\.exe)""", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex WeilnetzInstaller();
 
     [GeneratedRegex(@"^qemu-(?<version>\d+\.\d+\.\d+(?:-rc\d+)?)-(?<host>win64|win32|arm64)(?:-(?<lite>[a-z][a-z0-9_]*))?-portable\.zip$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex PortableZip();
 }
+
+/// <summary>An asset of a GitHub release.</summary>
+internal sealed record ReleaseAsset(string Name, string? Url, long? Size, string? Digest);

@@ -98,6 +98,10 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
     [ObservableProperty]
     private bool _uefiRequired;
 
+    /// <summary>Run by AMD/Xilinx's QEMU (downloaded by the program) instead of the QEMU in use.</summary>
+    [ObservableProperty]
+    private bool _usesXilinxBuild;
+
     [ObservableProperty]
     private string _extraArguments = string.Empty;
 
@@ -124,7 +128,7 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         _template = ArchitectureCatalog.Templates[0];
         qemu.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(QemuService.Installation))
+            if (e.PropertyName is nameof(QemuService.Installation) or nameof(QemuService.XilinxInstallation))
             {
                 Reload(Selected?.Profile.Id);
             }
@@ -278,7 +282,7 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         Profiles.Clear();
         foreach (var profile in _qemu.Catalog.All)
         {
-            Profiles.Add(new ProfileRow(profile, _qemu.Installation?.Supports(profile) == true));
+            Profiles.Add(new ProfileRow(profile, _qemu.InstallationFor(profile)?.Supports(profile) == true));
         }
 
         OnPropertyChanged(nameof(InstalledExecutables));
@@ -307,6 +311,7 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         UefiCode = p.UefiCode ?? string.Empty;
         UefiVars = p.UefiVars ?? string.Empty;
         UefiRequired = p.UefiRequired;
+        UsesXilinxBuild = p.Build == QemuBuild.Xilinx;
         ExtraArguments = p.ExtraArguments;
         CanRemove = !isNew && Profiles.Count > 1;
         CanReset = !isNew && ArchitectureCatalog.IsOverride(p);
@@ -335,6 +340,7 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         UefiCode = string.IsNullOrWhiteSpace(UefiCode) ? null : UefiCode.Trim(),
         UefiVars = string.IsNullOrWhiteSpace(UefiVars) ? null : UefiVars.Trim(),
         UefiRequired = UefiRequired,
+        Build = UsesXilinxBuild ? QemuBuild.Xilinx : QemuBuild.Standard,
         ExtraArguments = ExtraArguments.Trim(),
     };
 

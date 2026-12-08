@@ -1,0 +1,305 @@
+name: qemu-xilinx
+
+# AMD/Xilinx's fork of QEMU (https://github.com/Xilinx/qemu) built for Windows x64 with MSYS2, packaged
+# like the "qemu-portable" zips (bin\ + share\qemu) and published in the release tagged "qemu-xilinx".
+#
+# Why: besides the upstream xilinx-zynq-a9 machine, the fork has "arm-generic-fdt-7series", which builds
+# the Zynq-7000 from the board's own device tree: the CPU count, the Ethernet PHY address and the PS
+# devices (I2C, CAN, NAND/SMC...) and some PL IP cores (AXI GPIO/IIC/DMA/Quad SPI, UART Lite) come from
+# the .dtb. Only qemu-system-aarch64 has it (DEFINE_MACHINE_AARCH64), so that is the target built.
+# MSYS2 packages only upstream QEMU, hence the build from source.
+#
+# The zip is tested on a clean PATH: the machines are listed, and Linux (built here from kernel.org for
+# multi_v7, with a busybox initramfs) boots on xilinx-zynq-a9 and on arm-generic-fdt-7series; the serial
+# logs show the CPU count, the network (DHCP from QEMU's user network) and the I2C devices of each run.
+#
+# The tag has no version digits on purpose: QemuLauncher's updater ignores it. It is a pre-release so
+# it never becomes the repository's "latest" release. Pull requests build and test, but do not publish.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Tag or branch of Xilinx/qemu'
+        required: false
+        default: 'xilinx_v2026.2'
+  push:
+    branches: [ main ]
+    paths: [ '.github/workflows/qemu-xilinx.yml' ]
+  pull_request:
+    paths: [ '.github/workflows/qemu-xilinx.yml' ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qemu-xilinx-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  XILINX_REF: ${{ inputs.ref || 'xilinx_v2026.2' }}
+  LINUX_VERSION: '6.12'
+
+jobs:
+  # Linux for the boot test: zImage (multi_v7_defconfig has ARCH_ZYNQ, MACB, I2C_CADENCE), the Zybo and
+  # ZC702 device trees and a busybox initramfs whose /init prints what the guest sees and powers off.
+  guest:
+    name: Test guest (Linux for Zynq-7000)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: guest
+          key: zynq-guest-linux-${{ env.LINUX_VERSION }}-v1
+
+      - name: Build the kernel, device trees and initramfs
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-arm-linux-gnueabihf flex bison bc libssl-dev xz-utils >/dev/null
+          curl -fsSL "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-$LINUX_VERSION.tar.xz" | tar xJ
+          cd "linux-$LINUX_VERSION"
+          make -s ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- multi_v7_defconfig
+          make -s -j"$(nproc)" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- zImage xilinx/zynq-zybo.dtb xilinx/zynq-zc702.dtb
+          gcc -O2 -o gen_init_cpio usr/gen_init_cpio.c
+          mkdir -p ../guest
+          cp arch/arm/boot/zImage arch/arm/boot/dts/xilinx/zynq-zybo.dtb arch/arm/boot/dts/xilinx/zynq-zc702.dtb ../guest/
+          cd ..
+
+          # Static busybox for armhf from Debian.
+          deb=$(curl -fsSL https://deb.debian.org/debian/dists/stable/main/binary-armhf/Packages.xz | xz -d \
+                | awk '/^Package: busybox-static$/{p=1} p && /^Filename:/{print $2; exit}')
+          curl -fsSL "https://deb.debian.org/debian/$deb" -o busybox.deb
+          dpkg-deb -x busybox.deb bb
+          cat > init <<'EOF'
+          #!/bin/busybox sh
+          /bin/busybox --install -s /bin
+          export PATH=/bin
+          mount -t proc proc /proc
+          mount -t sysfs sys /sys
+          mount -t devtmpfs dev /dev 2>/dev/null
+          echo "=== QEMU-TEST: CPUs online: $(grep -c ^processor /proc/cpuinfo)"
+          echo "=== QEMU-TEST: network"
+          ip link
+          ip link set eth0 up && udhcpc -i eth0 -n -q -t 6 -T 2 -s /bin/true 2>&1 | tail -n 3
+          echo "=== QEMU-TEST: I2C devices"
+          ls /sys/bus/i2c/devices 2>&1
+          echo "=== QEMU-TEST: kernel messages"
+          dmesg | grep -iE "smp|cpu1|macb|phy|i2c|cdns|xuartps|mmc|error|fail|timed out" | head -n 60
+          echo "=== QEMU-TEST-DONE"
+          poweroff -f
+          EOF
+          cat > initramfs.list <<EOF
+          dir /bin 0755 0 0
+          dir /proc 0755 0 0
+          dir /sys 0755 0 0
+          dir /dev 0755 0 0
+          nod /dev/console 0600 0 0 c 5 1
+          file /bin/busybox $PWD/bb/bin/busybox 0755 0 0
+          file /init $PWD/init 0755 0 0
+          EOF
+          "linux-$LINUX_VERSION/gen_init_cpio" initramfs.list | gzip -9 > guest/initramfs.cpio.gz
+          ls -la guest
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: zynq-guest
+          path: guest
+          if-no-files-found: error
+
+  build:
+    name: Xilinx QEMU / win64
+    runs-on: windows-latest
+    timeout-minutes: 180
+    needs: guest
+    defaults:
+      run:
+        shell: msys2 {0}
+    outputs:
+      name: ${{ steps.package.outputs.name }}
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git make diffutils sed grep bison flex zip
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-binutils
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-glib2
+            mingw-w64-ucrt-x86_64-pixman
+            mingw-w64-ucrt-x86_64-dtc
+            mingw-w64-ucrt-x86_64-libslirp
+            mingw-w64-ucrt-x86_64-zstd
+            mingw-w64-ucrt-x86_64-libgcrypt
+
+      - name: Get the source
+        id: source
+        run: |
+          set -euo pipefail
+          git clone -q --depth 1 --branch "$XILINX_REF" https://github.com/Xilinx/qemu.git src
+          echo "commit=$(git -C src rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "qemu=$(cat src/VERSION)" >> "$GITHUB_OUTPUT"
+          echo "Xilinx/qemu $XILINX_REF = $(git -C src rev-parse HEAD), QEMU $(cat src/VERSION)"
+
+      - uses: actions/cache@v4
+        with:
+          path: ccache
+          key: qemu-xilinx-ccache-${{ steps.source.outputs.commit }}
+          restore-keys: qemu-xilinx-ccache-
+
+      - name: Configure and build
+        run: |
+          set -euo pipefail
+          export CCACHE_BASEDIR="$PWD" CCACHE_DIR="$PWD/ccache" CCACHE_MAXSIZE=1G CCACHE_DEPEND=1
+          ccache --zero-stats
+          mkdir -p src/build && cd src/build
+          ../configure --cc="ccache gcc" --prefix="$(cygpath -m "$GITHUB_WORKSPACE/install")" \
+            --target-list=aarch64-softmmu --enable-tools --enable-fdt=system --enable-slirp \
+            --disable-docs --disable-werror --disable-debug-info --disable-gtk --disable-sdl
+          make -j"$(nproc)"
+          make install
+          ccache --show-stats
+
+      - name: Upload the build logs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: qemu-xilinx-build-logs
+          path: src/build/meson-logs
+          if-no-files-found: ignore
+
+      - name: Package with its DLLs
+        id: package
+        run: |
+          set -euo pipefail
+          version="${XILINX_REF#xilinx_}"; version="${version#v}"
+          name="qemu-xilinx-$version"
+          out="$PWD/out/$name"
+          mkdir -p "$out"
+          cp -r install/. "$out/"
+          # Every UCRT64 DLL the programs load, directly or not (ldd lists the whole tree).
+          for exe in "$out"/bin/*.exe; do ldd "$exe"; done | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | xargs -r cp -t "$out/bin/"
+          cp src/COPYING src/LICENSE "$out/" 2>/dev/null || true
+          cat > "$out/README.txt" <<EOF
+          AMD/Xilinx QEMU ($XILINX_REF, commit ${{ steps.source.outputs.commit }}, QEMU ${{ steps.source.outputs.qemu }}) for Windows x64,
+          built from https://github.com/Xilinx/qemu with MSYS2 UCRT64. Only qemu-system-aarch64 (32-bit ARM machines included):
+          xilinx-zynq-a9 and arm-generic-fdt-7series (Zynq-7000 built from the board's device tree), and qemu-img.
+          Portable: unpack anywhere and run bin\\qemu-system-aarch64.exe. Made by ${{ github.server_url }}/${{ github.repository }}.
+          EOF
+          zip="$name-win64-portable.zip"
+          (cd out && zip -qr9 "../$zip" "$name")
+          sha256sum "$zip" | sed 's/ \*/  /' > "$zip.sha256"
+          echo "name=$zip" >> "$GITHUB_OUTPUT"
+          ls -la "$zip"*; find "$out" -maxdepth 2 | sort | head -n 80
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: zynq-guest
+          path: guest
+
+      # Outside MSYS2 (no MSYS2 on PATH): proves the zip has every DLL, then boots Linux on both machines.
+      - name: Test the zip on a clean PATH
+        shell: pwsh
+        timeout-minutes: 25
+        run: |
+          # A missing DLL must fail the step, not open a "System Error" dialog that waits forever.
+          Add-Type -Namespace Native -Name Kernel32 -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          [Native.Kernel32]::SetErrorMode(0x8003) | Out-Null
+          Expand-Archive '${{ steps.package.outputs.name }}' -DestinationPath test
+          $bin = (Get-ChildItem test -Directory | Select-Object -First 1).FullName + '\bin'
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $qemu = "$bin\qemu-system-aarch64.exe"
+          & $qemu --version
+          if ($LASTEXITCODE -ne 0) { throw "qemu-system-aarch64 --version failed ($LASTEXITCODE)" }
+          & "$bin\qemu-img.exe" create -f qcow2 test.qcow2 1G
+          if ($LASTEXITCODE -ne 0) { throw 'qemu-img create failed' }
+          $machines = & $qemu -machine help
+          foreach ($m in 'xilinx-zynq-a9', 'arm-generic-fdt-7series') {
+            if (-not ($machines -match "^$m\s")) { throw "Machine $m is missing" }
+          }
+
+          $guest = (Resolve-Path guest).Path
+          function Boot($name, [string[]]$machine, $dtb, $memory, $cpus, [bool]$required) {
+            Write-Host "::group::$name"
+            $dir = "boot-$name"; New-Item -ItemType Directory -Force $dir | Out-Null
+            $qemuArgs = $machine + @('-m', $memory, '-smp', $cpus, '-display', 'none',
+              '-kernel', "$guest\zImage", '-dtb', "$guest\$dtb", '-initrd', "$guest\initramfs.cpio.gz",
+              '-append', '"console=ttyPS0,115200 earlycon rdinit=/init"', '-nic', 'user',
+              '-serial', "file:$dir\serial0.log", '-serial', "file:$dir\serial1.log")
+            Write-Host "qemu-system-aarch64 $($qemuArgs -join ' ')"
+            $p = Start-Process $qemu -ArgumentList $qemuArgs -PassThru -RedirectStandardError "$dir\stderr.log"
+            $done = $false
+            for ($i = 0; $i -lt 90 -and -not $p.HasExited; $i++) {
+              Start-Sleep 2
+              $log = (Get-Content "$dir\serial*.log" -Raw -ErrorAction SilentlyContinue) -join ''
+              if ($log -match 'QEMU-TEST-DONE') { $done = $true; Start-Sleep 2; break }
+            }
+            if (-not $p.HasExited) { Stop-Process $p -Force }
+            foreach ($f in Get-ChildItem $dir -Filter *.log) {
+              if ($f.Length -gt 0) { Write-Host "----- $($f.Name)"; Get-Content $f.FullName }
+            }
+            Write-Host '::endgroup::'
+            $log = (Get-Content "$dir\serial*.log" -Raw -ErrorAction SilentlyContinue) -join ''
+            $summary = "$name : Linux started=$($log -match 'Linux version'), init done=$done"
+            if ($log -match 'CPUs online: (\d+)') { $summary += ", CPUs=$($Matches[1])" }
+            if ($log -match 'lease of [0-9.]+ obtained') { $summary += ', DHCP=ok' } else { $summary += ', DHCP=no' }
+            Write-Host $summary
+            "* $summary" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            if ($required -and -not ($log -match 'Linux version')) { throw "$name : Linux did not start" }
+          }
+
+          # Upstream's machine as QemuLauncher starts it (1 CPU: with -kernel, -smp 2 overlaps the boot ROMs).
+          Boot 'zynq-a9-zybo' @('-machine', 'xilinx-zynq-a9') 'zynq-zybo.dtb' 512 1 $true
+          # The fork's machine, built from the board's device tree.
+          Boot 'generic-fdt-zybo' @('-machine', 'arm-generic-fdt-7series,linux=on') 'zynq-zybo.dtb' 512 2 $true
+          Boot 'generic-fdt-zc702' @('-machine', 'arm-generic-fdt-7series,linux=on') 'zynq-zc702.dtb' 1024 2 $false
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: qemu-xilinx-win64
+          path: |
+            *-portable.zip
+            *-portable.zip.sha256
+            boot-*/*.log
+          if-no-files-found: warn
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: qemu-xilinx-win64
+          path: dist
+
+      - name: Publish to the qemu-xilinx release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd dist
+          ls -la
+          notes="AMD/Xilinx QEMU ($XILINX_REF) for Windows x64, built from source by the qemu-xilinx workflow: qemu-system-aarch64 with xilinx-zynq-a9 and arm-generic-fdt-7series (Zynq-7000 from the board's device tree), and qemu-img. Built $(date -u +%Y-%m-%d)."
+          if ! gh release view qemu-xilinx >/dev/null 2>&1; then
+            gh release create qemu-xilinx --target "$GITHUB_SHA" --prerelease --title "Xilinx QEMU builds" --notes "$notes"
+          else
+            gh release edit qemu-xilinx --notes "$notes"
+          fi
+          # Replace files of older builds with the new ones.
+          for old in $(gh release view qemu-xilinx --json assets --jq '.assets[].name'); do
+            [ -e "$old" ] || gh release delete-asset qemu-xilinx "$old" --yes
+          done
+          gh release upload qemu-xilinx *-portable.zip *-portable.zip.sha256 --clobber

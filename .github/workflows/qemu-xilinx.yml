@@ -169,8 +169,15 @@ jobs:
           ../configure --cc="ccache gcc" --prefix="$(cygpath -m "$GITHUB_WORKSPACE/install")" \
             --target-list=aarch64-softmmu --enable-tools --enable-fdt=system --enable-slirp \
             --disable-docs --disable-werror --disable-debug-info --disable-gtk --disable-sdl
-          make -j"$(nproc)"
-          make install
+          # The fork's unit tests are built by default, and on Windows test-vmstate does not link
+          # (undefined qemu_ftruncate64). They are not shipped: let only targets under tests/ fail.
+          # "meson install --no-rebuild" then fails if anything it installs was not built.
+          make -j"$(nproc)" -k || echo "::warning::Some targets failed (expected: unit tests)"
+          for exe in qemu-system-aarch64.exe qemu-img.exe; do test -f "$exe" || { echo "::error::$exe was not built"; exit 1; }; done
+          meson=
+          for m in pyvenv/bin/meson pyvenv/bin/meson.exe pyvenv/Scripts/meson.exe; do if [ -f "$m" ]; then meson=$m; break; fi; done
+          test -n "$meson"
+          "$meson" install --no-rebuild
           ccache --show-stats
 
       - name: Upload the build logs

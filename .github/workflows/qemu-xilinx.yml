@@ -1,7 +1,8 @@
 name: qemu-xilinx
 
 # AMD/Xilinx's fork of QEMU (https://github.com/Xilinx/qemu) built for Windows x64 with MSYS2, packaged
-# like the "qemu-portable" zips (bin\ + share\qemu) and published in the release tagged "qemu-xilinx".
+# as a portable zip in QEMU's own Windows layout (the exe files in the root, data in share\) and
+# published in the release tagged "qemu-xilinx".
 #
 # Why: besides the upstream xilinx-zynq-a9 machine, the fork has "arm-generic-fdt-7series", which builds
 # the Zynq-7000 from the board's own device tree: the CPU count, the Ethernet PHY address and the PS
@@ -154,13 +155,14 @@ jobs:
           echo "qemu=$(cat src/VERSION)" >> "$GITHUB_OUTPUT"
           echo "Xilinx/qemu $XILINX_REF = $(git -C src rev-parse HEAD), QEMU $(cat src/VERSION)"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ccache
           key: qemu-xilinx-ccache-${{ steps.source.outputs.commit }}
           restore-keys: qemu-xilinx-ccache-
 
       - name: Configure and build
+        id: build
         run: |
           set -euo pipefail
           export CCACHE_BASEDIR="$PWD" CCACHE_DIR="$PWD/ccache" CCACHE_MAXSIZE=1G CCACHE_DEPEND=1
@@ -180,6 +182,13 @@ jobs:
           "$meson" install --no-rebuild
           ccache --show-stats
 
+      # Saved even when a later step fails: a rebuild then takes minutes, not half an hour.
+      - uses: actions/cache/save@v4
+        if: always() && steps.build.outcome != 'skipped'
+        with:
+          path: ccache
+          key: qemu-xilinx-ccache-${{ steps.source.outputs.commit }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Upload the build logs
         if: failure()
         uses: actions/upload-artifact@v6
@@ -196,15 +205,20 @@ jobs:
           name="qemu-xilinx-$version"
           out="$PWD/out/$name"
           mkdir -p "$out"
+          # A Windows build installs flat, like the qemu.weilnetz.de installer: the exe files in the
+          # root and the data in share\ (QEMU finds it relative to the exe; QemuLauncher reads both layouts).
           cp -r install/. "$out/"
+          rm -f "$out"/qemu-ga.exe "$out"/qemu-io.exe "$out"/qemu-nbd.exe "$out"/qemu-storage-daemon.exe "$out"/qemu-edid.exe
+          ls "$out"/*.exe
+          test -f "$out/qemu-system-aarch64.exe" && test -f "$out/qemu-img.exe"
           # Every UCRT64 DLL the programs load, directly or not (ldd lists the whole tree).
-          for exe in "$out"/bin/*.exe; do ldd "$exe"; done | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | xargs -r cp -t "$out/bin/"
+          for exe in "$out"/*.exe; do ldd "$exe"; done | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | xargs -r cp -t "$out/"
           cp src/COPYING src/LICENSE "$out/" 2>/dev/null || true
           cat > "$out/README.txt" <<EOF
           AMD/Xilinx QEMU ($XILINX_REF, commit ${{ steps.source.outputs.commit }}, QEMU ${{ steps.source.outputs.qemu }}) for Windows x64,
           built from https://github.com/Xilinx/qemu with MSYS2 UCRT64. Only qemu-system-aarch64 (32-bit ARM machines included):
           xilinx-zynq-a9 and arm-generic-fdt-7series (Zynq-7000 built from the board's device tree), and qemu-img.
-          Portable: unpack anywhere and run bin\\qemu-system-aarch64.exe. Made by ${{ github.server_url }}/${{ github.repository }}.
+          Portable: unpack anywhere and run qemu-system-aarch64.exe. Made by ${{ github.server_url }}/${{ github.repository }}.
           EOF
           zip="$name-win64-portable.zip"
           (cd out && zip -qr9 "../$zip" "$name")
@@ -226,7 +240,7 @@ jobs:
           Add-Type -Namespace Native -Name Kernel32 -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
           [Native.Kernel32]::SetErrorMode(0x8003) | Out-Null
           Expand-Archive '${{ steps.package.outputs.name }}' -DestinationPath test
-          $bin = (Get-ChildItem test -Directory | Select-Object -First 1).FullName + '\bin'
+          $bin = (Get-ChildItem test -Directory | Select-Object -First 1).FullName
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $qemu = "$bin\qemu-system-aarch64.exe"
           & $qemu --version

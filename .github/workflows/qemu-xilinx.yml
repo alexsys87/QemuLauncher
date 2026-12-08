@@ -183,7 +183,20 @@ jobs:
           make -s -C u-boot-s9 ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- bitmain_antminer_s9_defconfig
           u-boot-s9/scripts/config --file u-boot-s9/.config --enable USE_BOOTCOMMAND --set-str BOOTCOMMAND "run distro_bootcmd"
           make -s -C u-boot-s9 ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- olddefconfig
-          make -s -C u-boot-s9 -j"$(nproc)" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
+          # U-Boot pads the SPL with "dd conv=block,sync bs=4", which the dd of ubuntu-26.04 (uutils)
+          # refuses without cbs: a dd in front of it that pads to 4 bytes and passes anything else on.
+          mkdir -p ddfix
+          cat > ddfix/dd <<'EOF'
+          #!/bin/sh
+          case " $* " in
+            *" conv=block,sync "*" bs=4 "*)
+              for a in "$@"; do case "$a" in if=*) in=${a#if=} ;; of=*) out=${a#of=} ;; esac; done
+              exec python3 -c 'import sys; d = open(sys.argv[1], "rb").read(); open(sys.argv[2], "wb").write(d + bytes(-len(d) % 4))' "$in" "$out" ;;
+          esac
+          exec /usr/bin/dd "$@"
+          EOF
+          chmod +x ddfix/dd
+          PATH="$PWD/ddfix:$PATH" make -s -C u-boot-s9 -j"$(nproc)" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
           mkdir -p s9
           sed 's/boot.scr from the SD card/boot.scr from the S9 SD card/' uboot/boot.cmd > s9/boot.cmd
           "$mkimage" -A arm -O linux -T script -C none -n boot -d s9/boot.cmd s9/boot.scr >/dev/null

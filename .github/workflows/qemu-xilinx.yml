@@ -127,7 +127,10 @@ jobs:
           if grep -q '^CONFIG_OF_UPSTREAM=y' u-boot/.config; then dt=xilinx/zynq-zybo; fi
           # U-Boot proper and the tools (mkimage) only: the SPL takes the FSBL's place on a board and is not used.
           make -s -C u-boot -j"$(nproc)" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- DEVICE_TREE="$dt" u-boot.bin tools
-          ubootdtb=$(ls u-boot/u-boot.dtb u-boot/dts/dt.dtb 2>/dev/null | head -n 1)
+          ubootdtb=
+          for f in u-boot/u-boot.dtb u-boot/dts/dt.dtb; do
+            if [ -f "$f" ]; then ubootdtb=$f; break; fi
+          done
           test -n "$ubootdtb"
           mkimage=u-boot/tools/mkimage
 

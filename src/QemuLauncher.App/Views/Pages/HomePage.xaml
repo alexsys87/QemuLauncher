@@ -15,41 +15,38 @@
         Drop="OnDrop"
         VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,16,32,32" MaxWidth="1000">
-            <Grid Margin="0,0,0,16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock VerticalAlignment="Center" FontSize="26" FontWeight="SemiBold" Text="{loc:Tr Home_Header}" />
-                <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+            <!-- The buttons go under the header: next to it they cover it in a narrow window. -->
+            <StackPanel Margin="0,0,0,8">
+                <TextBlock FontSize="26" FontWeight="SemiBold" Text="{loc:Tr Home_Header}" TextWrapping="Wrap" />
+                <WrapPanel Margin="0,12,0,0">
                     <ui:Button
-                        Margin="0,0,8,0"
+                        Margin="0,0,8,8"
                         Appearance="Primary"
                         Command="{Binding CreateCommand}"
                         Content="{loc:Tr Home_Create}"
                         Icon="{ui:SymbolIcon Add24}" />
                     <ui:Button
-                        Margin="0,0,8,0"
+                        Margin="0,0,8,8"
                         Command="{Binding RunSdImageCommand}"
                         Content="{loc:Tr Home_RunSdImage}"
                         Icon="{ui:SymbolIcon Play24}"
                         ToolTip="{loc:Tr Home_RunSdImageHint}"
                         Visibility="{Binding CanRunZynqImages, Converter={StaticResource BoolToVisibility}}" />
                     <CheckBox
-                        Margin="0,0,16,0"
+                        Margin="0,0,16,8"
                         VerticalAlignment="Center"
                         Content="{loc:Tr Home_ThroughUBoot}"
                         IsChecked="{Binding ZynqThroughUBoot}"
                         ToolTip="{loc:Tr Home_ThroughUBootHint}"
                         Visibility="{Binding CanRunZynqImages, Converter={StaticResource BoolToVisibility}}" />
                     <ui:Button
-                        Margin="0,0,8,0"
+                        Margin="0,0,8,8"
                         Command="{Binding AddExistingCommand}"
                         Content="{loc:Tr Home_AddExisting}"
                         Icon="{ui:SymbolIcon FolderOpen24}" />
-                    <ui:Button Command="{Binding RefreshCommand}" Icon="{ui:SymbolIcon ArrowSync24}" ToolTip="{loc:Tr Home_Refresh}" />
+                    <ui:Button Margin="0,0,0,8" Command="{Binding RefreshCommand}" Icon="{ui:SymbolIcon ArrowSync24}" ToolTip="{loc:Tr Home_Refresh}" />
                 </WrapPanel>
-            </Grid>
+            </StackPanel>
 
             <!-- No QEMU yet: point to the QEMU page. -->
             <ui:InfoBar

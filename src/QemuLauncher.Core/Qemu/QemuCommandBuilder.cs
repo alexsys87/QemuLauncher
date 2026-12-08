@@ -26,7 +26,8 @@ public enum ProblemKind
 
     /// <summary>
     /// xilinx-zynq-a9 cannot boot a kernel directly on more than one core (QEMU stops with "Some ROM regions
-    /// are overlapping"), so the command uses one core (a warning only). Detail: the configured core count.
+    /// are overlapping"), and it cannot start the second core for a kernel loaded by U-Boot (its SLCR does not
+    /// reset CPUs), so the command uses one core (a warning only). Detail: the configured core count.
     /// </summary>
     ZynqSingleCore,
 
@@ -89,7 +90,20 @@ public static class QemuCommandBuilder
         }
 
         Add("-name", Opt(string.IsNullOrWhiteSpace(vm.Name) ? "QEMU" : vm.Name));
-        Add("-machine", Fallback(vm.Machine, profile.DefaultMachine));
+        var machine = Fallback(vm.Machine, profile.DefaultMachine);
+        var machineName = machine.Split(',')[0].Trim();
+        bool bootloader = vm.BootFromBootloader && !string.IsNullOrWhiteSpace(vm.BootloaderPath);
+        bool zynq = machineName is ZynqMachine or ZynqGenericFdtMachine;
+        // AMD/Xilinx's QEMU sets the boot mode pins with -boot mode=; upstream with the machine property.
+        bool xilinxQemu = profile.Build == QemuBuild.Xilinx || qemu?.IsXilinx == true;
+        if (bootloader && machineName == ZynqMachine && !xilinxQemu
+            && !machine.Contains("boot-mode", StringComparison.OrdinalIgnoreCase))
+        {
+            // U-Boot reads the boot mode pins to choose where to boot from: SD card, as the image came from.
+            machine += ",boot-mode=sd";
+        }
+
+        Add("-machine", machine);
 
         foreach (var accel in Accelerators(vm, profile))
         {
@@ -103,12 +117,13 @@ public static class QemuCommandBuilder
             Add("-cpu", cpu);
         }
 
-        bool kernelBoot = !string.IsNullOrWhiteSpace(vm.KernelPath);
+        bool kernelBoot = !bootloader && !string.IsNullOrWhiteSpace(vm.KernelPath);
         var cores = Math.Max(1, vm.Cores);
-        if (cores > 1 && kernelBoot && Fallback(vm.Machine, profile.DefaultMachine) == "xilinx-zynq-a9")
+        if (cores > 1 && (kernelBoot || bootloader) && machineName == ZynqMachine)
         {
             // QEMU never sets the secondary-CPU boot address for this board, so its SMP stub lands on the
-            // kernel boot stub at address 0 and QEMU refuses to start.
+            // kernel boot stub at address 0 and QEMU refuses to start. After U-Boot, Linux starts the second
+            // core by resetting it through the SLCR, which this board's SLCR does not do.
             problems.Add(new BuildProblem(ProblemKind.ZynqSingleCore, cores.ToString(CultureInfo.InvariantCulture), false));
             cores = 1;
         }
@@ -117,7 +132,7 @@ public static class QemuCommandBuilder
         Add("-m", Math.Max(16, vm.MemoryMb).ToString(CultureInfo.InvariantCulture) + "M");
 
         // Firmware.
-        var firmware = vm.Firmware == FirmwareMode.Default && profile.UefiRequired && !kernelBoot ? FirmwareMode.Uefi : vm.Firmware;
+        var firmware = vm.Firmware == FirmwareMode.Default && profile.UefiRequired && !kernelBoot && !bootloader ? FirmwareMode.Uefi : vm.Firmware;
         string? varsTemplate = null;
         string? varsPath = null;
         if (firmware == FirmwareMode.Uefi)
@@ -176,6 +191,10 @@ public static class QemuCommandBuilder
                 Add("-dtb", vm.DtbPath);
             }
         }
+        else if (bootloader)
+        {
+            AddBootloader(vm, xilinxQemu, machineName, cores, Add, Require);
+        }
 
         // Controllers needed by the devices below.
         var disks = vm.Disks.Where(d => !string.IsNullOrWhiteSpace(d.Path)).ToList();
@@ -203,7 +222,7 @@ public static class QemuCommandBuilder
 
         // Boot order: the CD-ROM first when asked, then the disks in their order.
         int bootIndex = 0;
-        string Boot() => kernelBoot ? string.Empty : $",bootindex={bootIndex++}";
+        string Boot() => kernelBoot || bootloader ? string.Empty : $",bootindex={bootIndex++}";
         string cdromBoot = string.Empty;
         if (hasCdrom && vm.BootFromCdrom)
         {
@@ -250,7 +269,7 @@ public static class QemuCommandBuilder
             }
         }
 
-        if (disks.Count == 0 && !hasCdrom && !kernelBoot)
+        if (disks.Count == 0 && !hasCdrom && !kernelBoot && !bootloader)
         {
             problems.Add(new BuildProblem(ProblemKind.NoBootDevice, null, false));
         }
@@ -384,6 +403,81 @@ public static class QemuCommandBuilder
 
     /// <summary>Doubles commas: QEMU's option syntax uses ",," for a literal comma in a value.</summary>
     public static string Opt(string value) => value.Replace(",", ",,", StringComparison.Ordinal);
+
+    /// <summary>QEMU's (and AMD/Xilinx's) Zynq-7000 board with a fixed set of devices.</summary>
+    public const string ZynqMachine = "xilinx-zynq-a9";
+
+    /// <summary>AMD/Xilinx's Zynq-7000 built from the device tree (qemu-system-aarch64 of their fork).</summary>
+    public const string ZynqGenericFdtMachine = "arm-generic-fdt-7series";
+
+    /// <summary>Where the Zynq BootROM parks the second core; QEMU's own SMP stub for this board is there too.</summary>
+    public const uint ZynqSecondaryParkAddress = 0xFFFFFFF0;
+
+    /// <summary>
+    /// SLCR writes the FSBL would have made before starting U-Boot (as AMD/Xilinx's PetaLinux does for QEMU):
+    /// unlock the SLCR, GEM0 clock, peripheral clocks, IO PLL at 1000 MHz, all OCM at the top of memory.
+    /// </summary>
+    internal static readonly (uint Address, uint Value)[] ZynqFsblRegisterWrites =
+    [
+        (0xF8000008, 0xDF0D),
+        (0xF8000140, 0x00500801),
+        (0xF800012C, 0x01ED044D),
+        (0xF8000108, 0x0001E008),
+        (0xF8000910, 0x0000000F),
+    ];
+
+    /// <summary>
+    /// The bootloader (U-Boot) loaded with QEMU's generic loader, no -kernel: its image at its load address
+    /// and the first CPU started at its entry. On a Zynq-7000 the board is first brought to the state the
+    /// BootROM and FSBL leave it in: SD boot mode, the FSBL's SLCR writes and the second core waiting in a
+    /// WFI loop, from which Linux takes it by resetting it through the SLCR.
+    /// </summary>
+    private static void AddBootloader(VmConfig vm, bool xilinxQemu, string machineName, int cores, Action<string[]> add, Action<string?> require)
+    {
+        if (machineName is ZynqMachine or ZynqGenericFdtMachine)
+        {
+            if (xilinxQemu)
+            {
+                // AMD/Xilinx's SLCR takes the boot mode pins from -boot mode= (5: SD card), on both machines.
+                add(["-boot", "mode=5"]);
+            }
+
+            foreach (var (address, value) in ZynqFsblRegisterWrites)
+            {
+                add(["-device", $"loader,addr={Hex(address)},data={Hex(value)},data-len=4"]);
+            }
+
+            if (cores > 1)
+            {
+                // wfi; b <wfi> (little-endian words 0xe320f003, 0xeafffffd)
+                add(["-device", $"loader,addr={Hex(ZynqSecondaryParkAddress)},data=0xeafffffde320f003,data-len=8"]);
+                for (var cpu = 1; cpu < cores; cpu++)
+                {
+                    add(["-device", $"loader,addr={Hex(ZynqSecondaryParkAddress)},cpu-num={cpu.ToString(CultureInfo.InvariantCulture)}"]);
+                }
+            }
+
+            // arm-generic-fdt-7series creates the board from the device tree; xilinx-zynq-a9 needs none.
+            if (machineName == ZynqGenericFdtMachine && !string.IsNullOrWhiteSpace(vm.DtbPath))
+            {
+                require(vm.DtbPath);
+                add(["-dtb", vm.DtbPath]);
+            }
+        }
+
+        // What the FSBL would have loaded besides U-Boot (system.dtb...), then U-Boot itself.
+        foreach (var file in vm.BootloaderFiles.Where(f => !string.IsNullOrWhiteSpace(f.Path)))
+        {
+            require(file.Path);
+            add(["-device", $"loader,file={Opt(file.Path)},addr={Hex(file.Address)},force-raw=on"]);
+        }
+
+        require(vm.BootloaderPath);
+        add(["-device", $"loader,file={Opt(vm.BootloaderPath!)},addr={Hex(vm.BootloaderAddress)},force-raw=on"]);
+        add(["-device", $"loader,addr={Hex(vm.BootloaderEntry)},cpu-num=0"]);
+    }
+
+    private static string Hex(uint value) => "0x" + value.ToString("x", CultureInfo.InvariantCulture);
 
     public static string FormatName(DiskFormat format) => format.ToString().ToLowerInvariant();
 

@@ -13,8 +13,11 @@ name: qemu-xilinx
 # The zip is tested on a clean PATH: the machines are listed, and Linux (built here from kernel.org for
 # multi_v7, with a busybox initramfs) boots on xilinx-zynq-a9 and on arm-generic-fdt-7series; the serial
 # logs show the CPU count, the network (DHCP from QEMU's user network), the SD card (if=sd, as QemuLauncher
-# attaches it) and the I2C devices of each run. QemuLauncher downloads the zip itself for its Zynq-7000
-# one-click start (profile "armhf-zynq-xilinx").
+# attaches it) and the I2C devices of each run. The same Linux also boots through U-Boot (mainline, packed
+# into BOOT.BIN by AMD's bootgen as PetaLinux does: FSBL, U-Boot, system.dtb at 0x100000) from an SD card
+# image, started the way QemuLauncher's "Through U-Boot" mode starts it (-device loader instead of the
+# FSBL). QemuLauncher downloads the zip itself for its Zynq-7000 one-click start (profile
+# "armhf-zynq-xilinx").
 #
 # The tag has no version digits on purpose: QemuLauncher's updater ignores it. It is a pre-release so
 # it never becomes the repository's "latest" release. Pull requests build and test, but do not publish.
@@ -42,6 +45,7 @@ concurrency:
 env:
   XILINX_REF: ${{ inputs.ref || 'xilinx_v2026.2' }}
   LINUX_VERSION: '6.12'
+  UBOOT_VERSION: 'v2025.01'
 
 jobs:
   # Linux for the boot test: zImage (multi_v7_defconfig has ARCH_ZYNQ, MACB, I2C_CADENCE), the Zybo and
@@ -55,14 +59,15 @@ jobs:
         id: cache
         with:
           path: guest
-          key: zynq-guest-linux-${{ env.LINUX_VERSION }}-v2
+          key: zynq-guest-linux-${{ env.LINUX_VERSION }}-uboot-${{ env.UBOOT_VERSION }}-v3
 
       - name: Build the kernel, device trees and initramfs
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc-arm-linux-gnueabihf flex bison bc libssl-dev xz-utils >/dev/null
+          sudo apt-get install -y -qq gcc-arm-linux-gnueabihf flex bison bc libssl-dev xz-utils \
+            libgnutls28-dev uuid-dev python3-dev python3-setuptools python3-pyelftools swig dosfstools mtools >/dev/null
           curl -fsSL "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-$LINUX_VERSION.tar.xz" | tar xJ
           cd "linux-$LINUX_VERSION"
           make -s ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- multi_v7_defconfig
@@ -113,6 +118,57 @@ jobs:
           file /init $PWD/init 0755 0 0
           EOF
           "linux-$LINUX_VERSION/gen_init_cpio" initramfs.list | gzip -9 > guest/initramfs.cpio.gz
+
+          # U-Boot for the "through U-Boot" test: mainline for Zynq-7000, its own Zybo device tree.
+          git clone -q --depth 1 -b "$UBOOT_VERSION" https://github.com/u-boot/u-boot.git
+          make -s -C u-boot ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- xilinx_zynq_virt_defconfig
+          # The device tree's name: under xilinx/ when U-Boot takes the Zynq ones from dts/upstream.
+          dt=zynq-zybo
+          if grep -q '^CONFIG_OF_UPSTREAM=y' u-boot/.config; then dt=xilinx/zynq-zybo; fi
+          make -s -C u-boot -j"$(nproc)" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- DEVICE_TREE="$dt"
+          ubootdtb=$(ls u-boot/u-boot.dtb u-boot/dts/dt.dtb 2>/dev/null | head -n 1)
+          test -n "$ubootdtb"
+          mkimage=u-boot/tools/mkimage
+
+          # BOOT.BIN as PetaLinux lays it out (FSBL, U-Boot, system.dtb loaded at 0x100000, where U-Boot
+          # looks for its device tree first), made by AMD's bootgen. QEMU does not run the FSBL, so a stand-in.
+          git clone -q --depth 1 https://github.com/Xilinx/bootgen.git
+          make -s -C bootgen -j"$(nproc)" >/dev/null
+          mkdir -p uboot
+          python3 - <<'EOF'
+          import struct
+          payload = b'\xfe\xff\xff\xea' + bytes(252)  # b .
+          eh = b'\x7fELF' + bytes([1, 1, 1, 0]) + bytes(8)
+          eh += struct.pack('<HHIIIIIHHHHHH', 2, 40, 1, 0, 52, 0, 0x5000000, 52, 32, 1, 40, 0, 0)
+          ph = struct.pack('<IIIIIIII', 1, 0x1000, 0, 0, len(payload), len(payload), 5, 0x1000)
+          head = eh + ph
+          open('uboot/fsbl.elf', 'wb').write(head + bytes(0x1000 - len(head)) + payload)
+          EOF
+          cp u-boot/u-boot.bin uboot/u-boot.bin
+          cp "$ubootdtb" uboot/system.dtb
+          printf 'the_ROM_image:\n{\n\t[bootloader] fsbl.elf\n\t[load=0x4000000, startup=0x4000000] u-boot.bin\n\t[load=0x100000] system.dtb\n}\n' > uboot/boot.bif
+          (cd uboot && ../bootgen/build/bin/bootgen -arch zynq -image boot.bif -o BOOT.BIN -w on)
+
+          # The card: BOOT.BIN, boot.scr and the guest on its FAT partition. boot.scr loads them as a board's
+          # own script does; U-Boot finds it by itself (SD boot mode).
+          cat > uboot/boot.cmd <<'EOF'
+          echo "=== QEMU-TEST: boot.scr from the SD card"
+          setenv bootargs "console=ttyPS0,115200 earlycon rdinit=/init"
+          fatload mmc 0:1 0x2000000 zImage
+          fatload mmc 0:1 0x1f00000 zynq-zybo.dtb
+          fatload mmc 0:1 0x3100000 uramdisk.image.gz
+          bootz 0x2000000 0x3100000 0x1f00000
+          EOF
+          "$mkimage" -A arm -O linux -T script -C none -n boot -d uboot/boot.cmd uboot/boot.scr >/dev/null
+          "$mkimage" -A arm -O linux -T ramdisk -C gzip -n initramfs -d guest/initramfs.cpio.gz uboot/uramdisk.image.gz >/dev/null
+          truncate -s 63M uboot/boot.fat
+          mkfs.vfat -F 32 -n BOOT uboot/boot.fat >/dev/null
+          mcopy -i uboot/boot.fat uboot/BOOT.BIN uboot/boot.scr guest/zImage guest/zynq-zybo.dtb uboot/uramdisk.image.gz ::
+          truncate -s 64M guest/uboot-sd.img
+          printf 'label: dos\nstart=2048, type=c, bootable\n' | sfdisk -q guest/uboot-sd.img
+          dd if=uboot/boot.fat of=guest/uboot-sd.img bs=512 seek=2048 conv=notrunc status=none
+          # What QemuLauncher takes out of BOOT.BIN: U-Boot and the other partitions the FSBL loads.
+          cp uboot/u-boot.bin uboot/system.dtb uboot/BOOT.BIN guest/
           ls -la guest
 
       - uses: actions/upload-artifact@v6
@@ -258,16 +314,44 @@ jobs:
           }
 
           $guest = (Resolve-Path guest).Path
-          function Boot($name, [string[]]$machine, $dtb, $memory, $cpus, [bool]$required) {
+          # Direct kernel boot, as QemuLauncher starts a Zynq-7000 image by default.
+          function KernelBoot($dtb) {
+            @('-kernel', "$guest\zImage", '-dtb', "$guest\$dtb", '-initrd', "$guest\initramfs.cpio.gz",
+              '-append', '"console=ttyPS0,115200 earlycon rdinit=/init"')
+          }
+          # "Through U-Boot", as QemuCommandBuilder.AddBootloader starts it: SD boot mode pins (-boot mode=5
+          # on AMD/Xilinx's QEMU), the SLCR as the FSBL leaves it, CPU1 parked in a WFI loop at 0xfffffff0
+          # until Linux releases it, the board's device tree for arm-generic-fdt-7series, then what the FSBL
+          # loads (system.dtb at 0x100000) and U-Boot, whose entry CPU0 starts at.
+          function UBootBoot($cpus, [bool]$genericFdt) {
+            $a = @('-boot', 'mode=5')
+            foreach ($w in '0xf8000008,data=0xdf0d', '0xf8000140,data=0x500801', '0xf800012c,data=0x1ed044d',
+                           '0xf8000108,data=0x1e008', '0xf8000910,data=0xf') {
+              $a += @('-device', "loader,addr=$w,data-len=4")
+            }
+            if ($cpus -gt 1) {
+              $a += @('-device', 'loader,addr=0xfffffff0,data=0xeafffffde320f003,data-len=8')
+              for ($c = 1; $c -lt $cpus; $c++) { $a += @('-device', "loader,addr=0xfffffff0,cpu-num=$c") }
+            }
+            if ($genericFdt) { $a += @('-dtb', "$guest\zynq-zybo.dtb") }
+            $a + @('-device', "loader,file=$guest\system.dtb,addr=0x100000,force-raw=on",
+                   '-device', "loader,file=$guest\u-boot.bin,addr=0x4000000,force-raw=on",
+                   '-device', 'loader,addr=0x4000000,cpu-num=0')
+          }
+
+          function Boot($name, [string[]]$machine, [string[]]$boot, $memory, $cpus, [bool]$required, $card) {
             Write-Host "::group::$name"
             $dir = "boot-$name"; New-Item -ItemType Directory -Force $dir | Out-Null
-            $qemuArgs = $machine + @('-m', $memory, '-smp', $cpus, '-display', 'none',
-              '-kernel', "$guest\zImage", '-dtb', "$guest\$dtb", '-initrd', "$guest\initramfs.cpio.gz",
-              '-append', '"console=ttyPS0,115200 earlycon rdinit=/init"', '-nic', 'user',
+            $qemuArgs = $machine + @('-m', $memory, '-smp', $cpus, '-display', 'none') + $boot + @('-nic', 'user',
               '-drive', "if=sd,id=sd0,format=qcow2,file=$dir\sd.qcow2",
               '-serial', "file:$dir\serial0.log", '-serial', "file:$dir\serial1.log")
-            # The SD card as QemuLauncher attaches it (if=sd; a power-of-two size).
-            & "$bin\qemu-img.exe" create -q -f qcow2 "$dir\sd.qcow2" 64M
+            # The SD card as QemuLauncher attaches it (if=sd; a power-of-two size): a qcow2 overlay over the
+            # card image, or an empty card.
+            if ($card) {
+              & "$bin\qemu-img.exe" create -q -f qcow2 -b $card -F raw "$dir\sd.qcow2" 64M
+            } else {
+              & "$bin\qemu-img.exe" create -q -f qcow2 "$dir\sd.qcow2" 64M
+            }
             if ($LASTEXITCODE -ne 0) { throw 'qemu-img create failed' }
             Write-Host "qemu-system-aarch64 $($qemuArgs -join ' ')"
             $p = Start-Process $qemu -ArgumentList $qemuArgs -PassThru -RedirectStandardError "$dir\stderr.log"
@@ -283,7 +367,9 @@ jobs:
             }
             Write-Host '::endgroup::'
             $log = (Get-Content "$dir\serial*.log" -Raw -ErrorAction SilentlyContinue) -join ''
-            $summary = "$name : Linux started=$($log -match 'Linux version'), init done=$done"
+            $summary = "$name : "
+            if ($card) { $summary += "U-Boot=$($log -match 'U-Boot 20\d\d'), boot.scr=$($log -match 'QEMU-TEST: boot.scr'), " }
+            $summary += "Linux started=$($log -match 'Linux version'), init done=$done"
             if ($log -match 'CPUs online: (\d+)') { $summary += ", CPUs=$($Matches[1])" }
             if ($log -match 'lease of [0-9.]+ obtained') { $summary += ', DHCP=ok' } else { $summary += ', DHCP=no' }
             $sd = $log -match '\bmmcblk0\b'
@@ -292,13 +378,22 @@ jobs:
             "* $summary" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             if ($required -and -not ($log -match 'Linux version')) { throw "$name : Linux did not start" }
             if ($required -and $done -and -not $sd) { throw "$name : the SD card (if=sd) is not seen by Linux" }
+            if ($required -and $card -and -not $done) { throw "$name : the guest did not finish booting through U-Boot" }
+            if ($required -and $card -and $log -match 'CPUs online: (\d+)' -and [int]$Matches[1] -ne $cpus) {
+              throw "$name : $($Matches[1]) of $cpus CPUs online (the parked CPU1 was not released)"
+            }
           }
 
           # Upstream's machine as QemuLauncher starts it (1 CPU: with -kernel, -smp 2 overlaps the boot ROMs).
-          Boot 'zynq-a9-zybo' @('-machine', 'xilinx-zynq-a9') 'zynq-zybo.dtb' 512 1 $true
+          Boot 'zynq-a9-zybo' @('-machine', 'xilinx-zynq-a9') (KernelBoot 'zynq-zybo.dtb') 512 1 $true
           # The fork's machine, built from the board's device tree.
-          Boot 'generic-fdt-zybo' @('-machine', 'arm-generic-fdt-7series,linux=on') 'zynq-zybo.dtb' 512 2 $true
-          Boot 'generic-fdt-zc702' @('-machine', 'arm-generic-fdt-7series,linux=on') 'zynq-zc702.dtb' 1024 2 $false
+          Boot 'generic-fdt-zybo' @('-machine', 'arm-generic-fdt-7series,linux=on') (KernelBoot 'zynq-zybo.dtb') 512 2 $true
+          Boot 'generic-fdt-zc702' @('-machine', 'arm-generic-fdt-7series,linux=on') (KernelBoot 'zynq-zc702.dtb') 1024 2 $false
+
+          # Through U-Boot from the SD card image, on both machines (xilinx-zynq-a9 with one core).
+          $card = "$guest\uboot-sd.img"
+          Boot 'uboot-generic-fdt-zybo' @('-machine', 'arm-generic-fdt-7series,linux=on') (UBootBoot 2 $true) 512 2 $true $card
+          Boot 'uboot-zynq-a9' @('-machine', 'xilinx-zynq-a9') (UBootBoot 1 $false) 512 1 $true $card
 
       - uses: actions/upload-artifact@v6
         if: always()

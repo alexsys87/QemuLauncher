@@ -86,7 +86,7 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Firmware}" />
                         <Grid Grid.Column="1">
-                            <ComboBox DisplayMemberPath="Text" ItemsSource="{Binding FirmwareOptions}" SelectedItem="{Binding SelectedFirmware}" />
+                            <ComboBox ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding FirmwareOptions}" SelectedItem="{Binding SelectedFirmware}" />
                         </Grid>
                         <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_FirmwareHint}" />
                     </Grid>
@@ -117,7 +117,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBox Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Path}" />
                                     <ComboBox Grid.Column="1" Margin="8,0,0,0" ItemsSource="{Binding Formats, Mode=OneTime}" SelectedItem="{Binding Format}" />
-                                    <ComboBox Grid.Column="2" Margin="8,0,0,0" DisplayMemberPath="Text" ItemsSource="{Binding Buses, Mode=OneTime}" SelectedItem="{Binding Bus}" ToolTip="{loc:Tr Editor_DiskBusHint}" />
+                                    <ComboBox Grid.Column="2" Margin="8,0,0,0" ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding Buses, Mode=OneTime}" SelectedItem="{Binding Bus}" ToolTip="{loc:Tr Editor_DiskBusHint}" />
                                     <ui:Button Grid.Column="3" Margin="8,0,0,0" Command="{Binding DataContext.RemoveDiskCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Icon="{ui:SymbolIcon Delete24}" ToolTip="{loc:Tr Editor_RemoveDisk}" />
                                 </Grid>
                             </DataTemplate>
@@ -199,6 +199,43 @@
                 </StackPanel>
             </ui:Card>
 
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_BootloaderSection}" />
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Margin="0,0,0,8" Style="{StaticResource SecondaryText}" Text="{loc:Tr Editor_BootloaderHint}" TextWrapping="Wrap" />
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_BootFromBootloader}" />
+                        <Grid Grid.Column="1">
+                            <ui:ToggleSwitch IsChecked="{Binding BootFromBootloader}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Bootloader}" />
+                        <Grid Grid.Column="1">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding BootloaderPath, UpdateSourceTrigger=PropertyChanged}" />
+                            <ui:Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding BrowseBootloaderCommand}" Content="{loc:Tr Editor_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_BootloaderAddress}" />
+                        <Grid Grid.Column="1">
+                            <TextBox Text="{Binding BootloaderAddress, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_BootloaderEntry}" />
+                        <Grid Grid.Column="1">
+                            <TextBox Text="{Binding BootloaderEntry, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+            </ui:Card>
+
             <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Editor_NetworkSection}" />
             <ui:Card Margin="0,0,0,16">
                 <StackPanel>
@@ -206,7 +243,7 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Network}" />
                         <Grid Grid.Column="1">
-                            <ComboBox DisplayMemberPath="Text" ItemsSource="{Binding NetworkOptions}" SelectedItem="{Binding SelectedNetwork}" />
+                            <ComboBox ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding NetworkOptions}" SelectedItem="{Binding SelectedNetwork}" />
                         </Grid>
                     </Grid>
                     <Grid Margin="0,0,0,8" Visibility="{Binding HasNetwork, Converter={StaticResource BoolToVisibility}}">
@@ -234,14 +271,14 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_Display}" />
                         <Grid Grid.Column="1">
-                            <ComboBox DisplayMemberPath="Text" ItemsSource="{Binding DisplayOptions}" SelectedItem="{Binding SelectedDisplay}" />
+                            <ComboBox ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding DisplayOptions}" SelectedItem="{Binding SelectedDisplay}" />
                         </Grid>
                     </Grid>
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Editor_SerialConsole}" />
                         <Grid Grid.Column="1">
-                            <ComboBox DisplayMemberPath="Text" ItemsSource="{Binding ConsoleOptions}" SelectedItem="{Binding SelectedConsole}" />
+                            <ComboBox ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding ConsoleOptions}" SelectedItem="{Binding SelectedConsole}" />
                         </Grid>
                         <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Editor_SerialConsoleHint}" />
                     </Grid>

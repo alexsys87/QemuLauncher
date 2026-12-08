@@ -92,7 +92,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Source}" />
-                        <ComboBox Grid.Column="1" DisplayMemberPath="Text" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" />
+                        <ComboBox Grid.Column="1" ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" />
                     </Grid>
 
                     <Grid Margin="0,0,0,8">
@@ -101,7 +101,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Host}" />
-                        <ComboBox Grid.Column="1" DisplayMemberPath="Text" ItemsSource="{Binding Hosts}" SelectedItem="{Binding SelectedHost}" />
+                        <ComboBox Grid.Column="1" ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding Hosts}" SelectedItem="{Binding SelectedHost}" />
                     </Grid>
 
                     <!-- Which emulator is needed: every architecture profile, the user's own included. -->
@@ -111,7 +111,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Architecture}" />
-                        <ComboBox Grid.Column="1" DisplayMemberPath="Text" ItemsSource="{Binding Architectures}" SelectedItem="{Binding SelectedArchitecture}" />
+                        <ComboBox Grid.Column="1" ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding Architectures}" SelectedItem="{Binding SelectedArchitecture}" />
                     </Grid>
                     <TextBlock
                         Margin="170,0,0,8"

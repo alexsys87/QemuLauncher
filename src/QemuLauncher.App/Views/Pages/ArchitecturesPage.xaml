@@ -141,14 +141,14 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Arch_DiskBus}" />
                         <Grid Grid.Column="1">
-                            <ComboBox DisplayMemberPath="Text" ItemsSource="{Binding Buses}" SelectedItem="{Binding DiskBus}" />
+                            <ComboBox ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding Buses}" SelectedItem="{Binding DiskBus}" />
                         </Grid>
                     </Grid>
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Arch_CdromBus}" />
                         <Grid Grid.Column="1">
-                            <ComboBox DisplayMemberPath="Text" ItemsSource="{Binding Buses}" SelectedItem="{Binding CdromBus}" />
+                            <ComboBox ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding Buses}" SelectedItem="{Binding CdromBus}" />
                         </Grid>
                     </Grid>
                     <Grid Margin="0,0,0,8">

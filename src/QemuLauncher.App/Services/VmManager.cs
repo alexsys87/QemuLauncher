@@ -135,16 +135,16 @@ public sealed class VmManager : IDisposable
         ProfileOf(vm.Config) is { } profile ? QemuCommandBuilder.Build(vm.Config, profile, _qemu.InstallationFor(profile), vm.Folder, qmpPort, consolePort) : null;
 
     /// <summary>Starts QEMU for the VM; returns an error text for the user or null.</summary>
-    public string? Start(VmItemViewModel item)
+    public LiveText? Start(VmItemViewModel item)
     {
         if (ProfileOf(item.Vm.Config) is not { } profile)
         {
-            return Loc.Format("Problem_UnknownArchitecture", item.Vm.Config.ArchitectureId);
+            return LiveText.Format("Problem_UnknownArchitecture", item.Vm.Config.ArchitectureId);
         }
 
         if (_qemu.InstallationFor(profile) is null)
         {
-            return profile.Build == QemuBuild.Xilinx ? Loc.Get("Vm_NoXilinxQemu") : Loc.Get("Vm_NoQemu");
+            return LiveText.Get(profile.Build == QemuBuild.Xilinx ? "Vm_NoXilinxQemu" : "Vm_NoQemu");
         }
 
         int telnetPort = item.Vm.Config.SerialConsole == SerialConsoleMode.Builtin ? item.Vm.Config.ConsoleTelnetPort : 0;
@@ -173,13 +173,14 @@ public sealed class VmManager : IDisposable
         }
         if (!command.CanStart)
         {
-            return string.Join(Environment.NewLine, command.Problems.Where(p => p.IsError).Select(Describe));
+            var errors = command.Problems.Where(p => p.IsError).ToList();
+            return LiveText.Of(() => string.Join(Environment.NewLine, errors.Select(Describe)));
         }
 
         try
         {
             var process = VmProcess.Start(command, port, Path.Combine(item.Vm.Folder, "qemu.log"), consolePort, Path.Combine(item.Vm.Folder, "console.log"));
-            string? warning = null;
+            LiveText? warning = null;
             if (process.Console is not null && telnetPort > 0)
             {
                 try
@@ -188,7 +189,7 @@ public sealed class VmManager : IDisposable
                 }
                 catch (System.Net.Sockets.SocketException)
                 {
-                    warning = Loc.Format("Vm_TelnetPortTaken", telnetPort);
+                    warning = LiveText.Format("Vm_TelnetPortTaken", telnetPort);
                 }
             }
 
@@ -210,7 +211,7 @@ public sealed class VmManager : IDisposable
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {
-            return ex.Message;
+            return LiveText.Plain(ex.Message);
         }
     }
 

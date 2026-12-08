@@ -62,6 +62,12 @@ public sealed class AppSettings
     /// </summary>
     public string? QemuArchitecture { get; set; }
 
+    /// <summary>
+    /// "Run Zynq-7000 image" starts U-Boot from BOOT.BIN, which boots the card as on the board, instead of
+    /// the kernel from the boot partition. Off by default; cards without a kernel boot through U-Boot anyway.
+    /// </summary>
+    public bool ZynqThroughUBoot { get; set; }
+
     /// <summary>GitHub repository (owner/name) whose "qemu-portable" release holds portable builds.</summary>
     public string PortableRepository { get; set; } = "alexsys87/QemuLauncher";
 }

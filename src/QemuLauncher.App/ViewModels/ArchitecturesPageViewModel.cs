@@ -106,7 +106,11 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
     private string _extraArguments = string.Empty;
 
     [ObservableProperty]
-    private string? _message;
+    [NotifyPropertyChangedFor(nameof(Message))]
+    private LiveText? _messageText;
+
+    /// <summary><see cref="MessageText"/> in the current language (it follows a language switch).</summary>
+    public string? Message => MessageText?.ToString();
 
     [ObservableProperty]
     private bool _isError;
@@ -176,7 +180,7 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
 
         Selected = null;
         Edit(source, isNew: true);
-        Show(Loc.Get("Arch_NewHint"), error: false);
+        Show(LiveText.Get("Arch_NewHint"), error: false);
     }
 
     [RelayCommand]
@@ -185,19 +189,19 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         var profile = ToProfile();
         if (!ArchitectureCatalog.IsValidId(profile.Id))
         {
-            Show(Loc.Get("Arch_BadId"), error: true);
+            Show(LiveText.Get("Arch_BadId"), error: true);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(profile.Executable))
         {
-            Show(Loc.Get("Arch_NoExecutable"), error: true);
+            Show(LiveText.Get("Arch_NoExecutable"), error: true);
             return;
         }
 
         if (_isNew && _qemu.Catalog.Find(profile.Id) is not null)
         {
-            Show(Loc.Format("Arch_IdExists", profile.Id), error: true);
+            Show(LiveText.Format("Arch_IdExists", profile.Id), error: true);
             return;
         }
 
@@ -207,12 +211,12 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            Show(ex.Message, error: true);
+            Show(LiveText.Plain(ex.Message)!, error: true);
             return;
         }
 
         Reload(profile.Id);
-        Show(Loc.Get("Arch_Saved"), error: false);
+        Show(LiveText.Get("Arch_Saved"), error: false);
     }
 
     /// <summary>Deletes the selected architecture, the user's own or a built-in one (not the last one).</summary>
@@ -232,7 +236,7 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         {
             _qemu.Catalog.Remove(profile.Id);
             Reload(null);
-            Show(Loc.Format("Arch_Deleted", profile.DisplayName), error: false);
+            Show(LiveText.Format("Arch_Deleted", profile.DisplayName), error: false);
         }
     }
 
@@ -249,7 +253,7 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         {
             _qemu.Catalog.Reset(profile.Id);
             Reload(profile.Id);
-            Message = null;
+            MessageText = null;
         }
     }
 
@@ -263,13 +267,13 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
             var (machines, cpus) = await _qemu.QueryChoicesAsync(ToProfile());
             if (machines.Count == 0 && cpus.Count == 0)
             {
-                Show(Loc.Format("Editor_QueryFailed", ToProfile().ExecutableFileName), error: true);
+                Show(LiveText.Format("Editor_QueryFailed", ToProfile().ExecutableFileName), error: true);
                 return;
             }
 
             Machines = string.Join(", ", machines.Select(m => m.Name));
             Cpus = string.Join(", ", cpus.Select(c => c.Name));
-            Show(Loc.Format("Arch_QueryDone", machines.Count, cpus.Count), error: false);
+            Show(LiveText.Format("Arch_QueryDone", machines.Count, cpus.Count), error: false);
         }
         finally
         {
@@ -315,7 +319,7 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         ExtraArguments = p.ExtraArguments;
         CanRemove = !isNew && Profiles.Count > 1;
         CanReset = !isNew && ArchitectureCatalog.IsOverride(p);
-        Message = null;
+        MessageText = null;
         OnPropertyChanged(nameof(CanEditId));
     }
 
@@ -344,9 +348,9 @@ public sealed partial class ArchitecturesPageViewModel : LocalizedViewModel
         ExtraArguments = ExtraArguments.Trim(),
     };
 
-    private void Show(string text, bool error)
+    private void Show(LiveText text, bool error)
     {
-        Message = text;
+        MessageText = text;
         IsError = error;
     }
 

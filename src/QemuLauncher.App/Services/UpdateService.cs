@@ -44,8 +44,10 @@ public sealed partial class UpdateService : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanDownload), nameof(HasRelease))]
     private UpdateCheckResult? _lastCheck;
 
+    /// <summary>The status line, made again in the current language after a language switch.</summary>
     [ObservableProperty]
-    private string _statusText = string.Empty;
+    [NotifyPropertyChangedFor(nameof(StatusText))]
+    private LiveText? _status;
 
     [ObservableProperty]
     private double _progress;
@@ -61,7 +63,11 @@ public sealed partial class UpdateService : ObservableObject
     {
         _http = http;
         _settings = settings;
+        // A singleton, like Loc: a plain subscription keeps nothing alive.
+        Loc.Instance.CultureChanged += (_, _) => OnPropertyChanged(nameof(StatusText));
     }
+
+    public string StatusText => Status?.ToString() ?? string.Empty;
 
     public static Version CurrentVersion => Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0);
 
@@ -133,7 +139,7 @@ public sealed partial class UpdateService : ObservableObject
 
         using var cts = BeginOperation();
         State = UpdateState.Checking;
-        StatusText = Loc.Get("Update_Checking");
+        Status = LiveText.Of(() => Loc.Get("Update_Checking"));
         IsProgressIndeterminate = true;
         Download = null;
         try
@@ -145,24 +151,24 @@ public sealed partial class UpdateService : ObservableObject
             if (check.IsUpdateAvailable)
             {
                 State = UpdateState.Available;
-                StatusText = Loc.Format("Update_Available", FormatVersion(check.Latest!), Formatting.Size(check.Asset!.Size));
+                Status = LiveText.Of(() => Loc.Format("Update_Available", FormatVersion(check.Latest!), Formatting.Size(check.Asset!.Size)));
             }
             else if (check.IsNewerVersionAvailable)
             {
                 // Newer, but without a file for this build: offer the release page only.
                 State = UpdateState.Available;
-                StatusText = Loc.Format("Update_AvailableNoAsset", FormatVersion(check.Latest!), _variant.AssetName);
+                Status = LiveText.Of(() => Loc.Format("Update_AvailableNoAsset", FormatVersion(check.Latest!), _variant.AssetName));
             }
             else
             {
                 State = UpdateState.UpToDate;
-                StatusText = Loc.Format("Update_UpToDate", CurrentVersion.ToString(3));
+                Status = LiveText.Of(() => Loc.Format("Update_UpToDate", CurrentVersion.ToString(3)));
             }
         }
         catch (Exception ex) when (ex is GitHubUpdateException or HttpRequestException or IOException or OperationCanceledException)
         {
             State = silent ? UpdateState.Idle : UpdateState.Failed;
-            StatusText = silent ? string.Empty : ex is OperationCanceledException ? Loc.Get("Update_Cancelled") : Loc.Format("Update_CheckFailed", ex.Message);
+            Status = silent ? null : ex is OperationCanceledException ? LiveText.Get("Update_Cancelled") : LiveText.Format("Update_CheckFailed", ex.Message);
         }
         finally
         {
@@ -181,7 +187,7 @@ public sealed partial class UpdateService : ObservableObject
         State = UpdateState.Downloading;
         Progress = 0;
         IsProgressIndeterminate = asset.Size <= 0;
-        StatusText = Loc.Format("Update_Downloading", asset.Name);
+        Status = LiveText.Of(() => Loc.Format("Update_Downloading", asset.Name));
         var progress = new Progress<UpdateDownloadProgress>(p =>
         {
             // Reports are posted to the UI thread and may arrive after the download has finished.
@@ -189,7 +195,7 @@ public sealed partial class UpdateService : ObservableObject
             {
                 IsProgressIndeterminate = false;
                 Progress = fraction * 100;
-                StatusText = Loc.Format("Update_DownloadingProgress", asset.Name, Formatting.Size(p.BytesReceived), Formatting.Size(p.TotalBytes!.Value));
+                Status = LiveText.Of(() => Loc.Format("Update_DownloadingProgress", asset.Name, Formatting.Size(p.BytesReceived), Formatting.Size(p.TotalBytes!.Value)));
             }
         });
 
@@ -197,12 +203,13 @@ public sealed partial class UpdateService : ObservableObject
         {
             Download = await CreateUpdater().DownloadAsync(release, asset, DownloadFolder(), progress, cts.Token);
             State = UpdateState.Downloaded;
-            StatusText = Loc.Format(_variant.IsInstaller ? "Update_DownloadedInstaller" : "Update_DownloadedArchive", Download.FilePath);
+            var file = Download.FilePath;
+            Status = LiveText.Format(_variant.IsInstaller ? "Update_DownloadedInstaller" : "Update_DownloadedArchive", file);
         }
         catch (Exception ex) when (ex is GitHubUpdateException or HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             State = UpdateState.Failed;
-            StatusText = ex is OperationCanceledException ? Loc.Get("Update_Cancelled") : Loc.Format("Update_DownloadFailed", ex.Message);
+            Status = ex is OperationCanceledException ? LiveText.Get("Update_Cancelled") : LiveText.Format("Update_DownloadFailed", ex.Message);
         }
         finally
         {

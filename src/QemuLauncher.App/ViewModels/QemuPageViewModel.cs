@@ -54,7 +54,11 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     private bool _isProgressIndeterminate;
 
     [ObservableProperty]
-    private string? _status;
+    [NotifyPropertyChangedFor(nameof(Status))]
+    private LiveText? _statusText;
+
+    /// <summary><see cref="StatusText"/> in the current language (it follows a language switch).</summary>
+    public string? Status => StatusText?.ToString();
 
     [ObservableProperty]
     private bool _statusIsError;
@@ -128,7 +132,11 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     private double _xilinxProgress;
 
     [ObservableProperty]
-    private string? _xilinxStatus;
+    [NotifyPropertyChangedFor(nameof(XilinxStatus))]
+    private LiveText? _xilinxStatusText;
+
+    /// <summary><see cref="XilinxStatusText"/> in the current language (it follows a language switch).</summary>
+    public string? XilinxStatus => XilinxStatusText?.ToString();
 
     [ObservableProperty]
     private bool _xilinxStatusIsError;
@@ -142,26 +150,26 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
         IsXilinxBusy = true;
         IsXilinxProgressIndeterminate = true;
         XilinxStatusIsError = false;
-        XilinxStatus = Loc.Get("Sd_XilinxLooking");
+        XilinxStatusText = LiveText.Get("Sd_XilinxLooking");
         try
         {
             var progress = new Progress<DownloadProgress>(p =>
             {
                 IsXilinxProgressIndeterminate = p.Fraction is null;
                 XilinxProgress = (p.Fraction ?? 0) * 100;
-                XilinxStatus = Loc.Format("Sd_XilinxDownloading", Formatting.Size(p.BytesReceived), Formatting.Size(p.TotalBytes));
+                XilinxStatusText = LiveText.Of(() => Loc.Format("Sd_XilinxDownloading", Formatting.Size(p.BytesReceived), Formatting.Size(p.TotalBytes)));
             });
             var installed = await _qemu.EnsureXilinxAsync(progress, () =>
             {
                 IsXilinxProgressIndeterminate = true;
-                XilinxStatus = Loc.Get("Sd_XilinxExtracting");
+                XilinxStatusText = LiveText.Get("Sd_XilinxExtracting");
             }, update: true);
-            XilinxStatus = Loc.Format("Qemu_XilinxInstalled", installed.Root);
+            XilinxStatusText = LiveText.Format("Qemu_XilinxInstalled", installed.Root);
         }
         catch (Exception ex) when (ex is HttpRequestException or QemuDownloadException or TaskCanceledException or IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
             XilinxStatusIsError = true;
-            XilinxStatus = Loc.Format("Sd_XilinxDownloadFailed", ex.Message);
+            XilinxStatusText = LiveText.Format("Sd_XilinxDownloadFailed", ex.Message);
         }
         finally
         {
@@ -215,7 +223,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
         _settings.Settings.QemuSource = value.Value;
         _settings.Save();
         Found = null;
-        Status = null;
+        StatusText = null;
         OnPropertyChanged(nameof(IsWeilnetz));
         OnPropertyChanged(nameof(ArchitectureNote));
     }
@@ -225,7 +233,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
         _settings.Settings.QemuHost = value.Value;
         _settings.Save();
         Found = null;
-        Status = null;
+        StatusText = null;
     }
 
     partial void OnSelectedArchitectureChanged(QemuArchitectureChoice? value)
@@ -238,7 +246,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
         _settings.Settings.QemuArchitecture = value.Profile?.Id;
         _settings.Save();
         Found = null;
-        Status = null;
+        StatusText = null;
     }
 
     partial void OnPortableRepositoryChanged(string value)
@@ -254,7 +262,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
         if (DialogService.PickFolder(Loc.Get("Qemu_PickFolder"), _qemu.Installation?.Root) is { } folder
             && !await _qemu.UseFolderAsync(folder))
         {
-            SetStatus(Loc.Format("Qemu_NotAQemuFolder", folder), error: true);
+            SetStatus(LiveText.Format("Qemu_NotAQemuFolder", folder), error: true);
         }
     }
 
@@ -262,7 +270,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     private async Task DetectAsync()
     {
         await _qemu.UseFolderAsync(null);
-        SetStatus(_qemu.IsInstalled ? null : Loc.Get("Qemu_NotFound"), error: !_qemu.IsInstalled);
+        SetStatus(_qemu.Installation is not null ? null : LiveText.Get("Qemu_NotFound"), error: _qemu.Installation is null);
     }
 
     [RelayCommand]
@@ -294,17 +302,17 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
     {
         IsBusy = true;
         IsProgressIndeterminate = true;
-        SetStatus(Loc.Get("Qemu_Checking"), error: false);
+        SetStatus(LiveText.Get("Qemu_Checking"), error: false);
         try
         {
             Found = SelectedSource.Value == QemuSource.Weilnetz
                 ? await _downloader.FindWeilnetzAsync(SelectedHost.Value)
                 : await FindPortableAsync();
-            SetStatus(Found is null ? Loc.Get("Qemu_NothingFound") : null, error: Found is null);
+            SetStatus(Found is null ? LiveText.Get("Qemu_NothingFound") : null, error: Found is null);
         }
         catch (Exception ex) when (ex is HttpRequestException or QemuDownloadException or TaskCanceledException or System.Text.Json.JsonException or ArgumentException)
         {
-            SetStatus(Loc.Format("Qemu_CheckFailed", ex.Message), error: true);
+            SetStatus(LiveText.Format("Qemu_CheckFailed", ex.Message), error: true);
         }
         finally
         {
@@ -330,7 +338,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
 
         if (_manager.RunningCount > 0)
         {
-            SetStatus(Loc.Get("Qemu_StopVmsFirst"), error: true);
+            SetStatus(LiveText.Get("Qemu_StopVmsFirst"), error: true);
             return;
         }
 
@@ -342,7 +350,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
             {
                 IsProgressIndeterminate = p.Fraction is null;
                 Progress = (p.Fraction ?? 0) * 100;
-                SetStatus(Loc.Format("Qemu_Downloading", Formatting.Size(p.BytesReceived), Formatting.Size(p.TotalBytes)), error: false);
+                SetStatus(LiveText.Of(() => Loc.Format("Qemu_Downloading", Formatting.Size(p.BytesReceived), Formatting.Size(p.TotalBytes))), error: false);
             });
             var downloads = Path.Combine(Path.GetTempPath(), "QemuLauncher");
             var file = await _downloader.DownloadAsync(package, downloads, progress, _cts.Token);
@@ -351,7 +359,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
             string target;
             if (package.IsInstaller)
             {
-                SetStatus(Loc.Get("Qemu_RunningInstaller"), error: false);
+                SetStatus(LiveText.Get("Qemu_RunningInstaller"), error: false);
                 target = InstallFolder;
                 using var installer = Process.Start(QemuDownloader.InstallerStartInfo(file, target));
                 if (installer is not null)
@@ -361,7 +369,7 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
             }
             else
             {
-                SetStatus(Loc.Get("Qemu_Extracting"), error: false);
+                SetStatus(LiveText.Get("Qemu_Extracting"), error: false);
                 target = Path.Combine(QemuService.ManagedFolder, package.FolderName);
                 await Task.Run(() => QemuDownloader.ExtractPortable(file, target), _cts.Token);
             }
@@ -371,30 +379,30 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
             {
                 if (SelectedArchitecture?.Profile is { } profile && _qemu.Installation is { } installed && !installed.Supports(profile))
                 {
-                    SetStatus(Loc.Format("Qemu_ArchitectureMissing", target, profile.ExecutableFileName, profile.DisplayName), error: true);
+                    SetStatus(LiveText.Format("Qemu_ArchitectureMissing", target, profile.ExecutableFileName, profile.DisplayName), error: true);
                 }
                 else
                 {
-                    SetStatus(Loc.Format("Qemu_Installed", target), error: false);
+                    SetStatus(LiveText.Format("Qemu_Installed", target), error: false);
                 }
             }
             else
             {
-                SetStatus(Loc.Format("Qemu_InstallIncomplete", target), error: true);
+                SetStatus(LiveText.Format("Qemu_InstallIncomplete", target), error: true);
             }
         }
         catch (OperationCanceledException)
         {
-            SetStatus(Loc.Get("Update_Cancelled"), error: false);
+            SetStatus(LiveText.Get("Update_Cancelled"), error: false);
         }
         catch (System.ComponentModel.Win32Exception)
         {
             // The UAC prompt was declined.
-            SetStatus(Loc.Get("Qemu_InstallerDeclined"), error: true);
+            SetStatus(LiveText.Get("Qemu_InstallerDeclined"), error: true);
         }
         catch (Exception ex) when (ex is HttpRequestException or QemuDownloadException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            SetStatus(Loc.Format("Qemu_InstallFailed", ex.Message), error: true);
+            SetStatus(LiveText.Format("Qemu_InstallFailed", ex.Message), error: true);
         }
         finally
         {
@@ -457,9 +465,9 @@ public sealed partial class QemuPageViewModel : LocalizedViewModel
         OnPropertyChanged(nameof(ArchitectureNote));
     }
 
-    private void SetStatus(string? text, bool error)
+    private void SetStatus(LiveText? text, bool error)
     {
-        Status = text;
+        StatusText = text;
         StatusIsError = error;
     }
 

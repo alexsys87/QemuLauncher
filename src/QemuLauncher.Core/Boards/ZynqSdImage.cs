@@ -101,6 +101,9 @@ public sealed partial class ZynqSdImage
         compatible.StartsWith("xlnx,zynq-", StringComparison.OrdinalIgnoreCase) || compatible.StartsWith("xlnx,ps7-", StringComparison.OrdinalIgnoreCase);
 
     private static readonly string[] KernelNames = ["zImage", "uImage", "Image", "vmlinuz"];
+
+    /// <summary>U-Boot proper next to U-Boot's SPL (BOOT.BIN): the names the SPL loads it by.</summary>
+    private static readonly string[] UBootProperNames = ["u-boot.img", "u-boot.itb", "u-boot-dtb.img"];
     private static readonly string[] DeviceTreeNames = ["devicetree.dtb", "system.dtb", "system-top.dtb"];
     private static readonly string[] RamdiskNames = ["uramdisk.image.gz", "rootfs.cpio.gz.u-boot", "rootfs.cpio.gz", "ramdisk.image.gz", "uInitrd", "initrd.img"];
     private static readonly string[] FitNames = ["image.ub", "image.itb", "fit.itb", "fitImage", "fitImage.itb", "kernel.itb", "linux.itb", "boot.itb"];
@@ -152,9 +155,16 @@ public sealed partial class ZynqSdImage
 
     /// <summary>
     /// The image the FSBL in BOOT.BIN hands off to, normally U-Boot, with its load and entry addresses;
-    /// null when there is no usable BOOT.BIN (none, not a Zynq-7000 boot image, encrypted).
+    /// or, when BOOT.BIN is U-Boot's own SPL, U-Boot proper from u-boot.img on the card
+    /// (<see cref="UBootAfterSpl"/>). Null when there is neither.
     /// </summary>
     public LoadableImage? UBoot { get; private set; }
+
+    /// <summary>
+    /// <see cref="UBoot"/> is u-boot.img from the card, which U-Boot's SPL (BOOT.BIN) loads on the board.
+    /// QEMU starts it in place of the SPL, which needs the DDR controller QEMU does not have.
+    /// </summary>
+    public bool UBootAfterSpl { get; private set; }
 
     /// <summary>
     /// What the FSBL loads besides <see cref="UBoot"/> (system.dtb at 0x100000...), put into memory before
@@ -257,7 +267,7 @@ public sealed partial class ZynqSdImage
             Kernel is null ? null : Write(Kernel),
             Write(movePhy ? DeviceTreeFile : OriginalDeviceTree ?? DeviceTreeFile),
             Ramdisk is null ? null : Write(Ramdisk),
-            UBoot is null ? null : Write(new BootFile(UBootFileName, UBoot.Data, "BOOT.BIN")),
+            UBoot is null ? null : Write(new BootFile(UBootFileName, UBoot.Data, UBoot.Name ?? "BOOT.BIN")),
             UBoot is null ? [] : UBootFiles.Select((f, i) => new VmMemoryFile
             {
                 Path = Write(new BootFile(FormattableString.Invariant($"fsbl-load-{i + 1}-{f.LoadAddress:x8}.bin"), f.Data, "BOOT.BIN")),
@@ -359,6 +369,15 @@ public sealed partial class ZynqSdImage
 
             UBoot = bootImage?.ExtractHandoff(bootBin!);
             UBootFiles = UBoot is null ? [] : bootImage!.ExtractFsblLoads(bootBin!);
+
+            // U-Boot's SPL as BOOT.BIN (mkimage -T zynqimage) holds no U-Boot: on the board it loads
+            // u-boot.img (u-boot.itb) from the FAT partition. Start that one in place of the SPL.
+            if (UBoot is null && bootImage?.IsEncrypted != true
+                && Named(UBootProperNames) is { } uBootFile && uBootFile.Entry.Size < MaxBootBinSize)
+            {
+                UBoot = UBootProper(boot.ReadAll(uBootFile.Entry), uBootFile.Path);
+                UBootAfterSpl = UBoot is not null;
+            }
         }
         else if (RaspberryPiFiles.Count(name => files.Any(f => string.Equals(f.Entry.Name, name, StringComparison.OrdinalIgnoreCase))) >= 2
                  || files.Any(f => f.Entry.Name.StartsWith("bcm27", StringComparison.OrdinalIgnoreCase) && f.Entry.Name.EndsWith(".dtb", StringComparison.OrdinalIgnoreCase)))
@@ -662,6 +681,56 @@ public sealed partial class ZynqSdImage
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// U-Boot proper as the SPL loads it: a legacy image (type firmware), or a FIT (SPL_LOAD_FIT) whose
+    /// configuration names the firmware and its device tree. The SPL puts the device tree right after
+    /// U-Boot, where U-Boot looks for it (OF_SEPARATE): the same is done here.
+    /// </summary>
+    internal static LoadableImage? UBootProper(byte[] data, string name)
+    {
+        if (UBootImage.Firmware(data, name) is { } legacy)
+        {
+            return legacy;
+        }
+
+        DtNode root;
+        try
+        {
+            root = DeviceTree.Parse(data);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+
+        if (DeviceTree.Find(root, "/images") is not { } images)
+        {
+            return null;
+        }
+
+        var configurations = DeviceTree.Find(root, "/configurations");
+        var config = configurations?.Child(configurations.GetString("default") ?? string.Empty)
+                     ?? configurations?.Children.FirstOrDefault();
+        var firmware = (config?.GetString("firmware") is { } firmwareName ? images.Child(firmwareName) : null)
+                       ?? images.Children.FirstOrDefault(i => i.GetString("type") == "firmware");
+        if (firmware is null || (firmware.GetString("compression") ?? "none") != "none"
+            || firmware.GetUInt32("load") is not { } load || FitData(data, firmware) is not { } code)
+        {
+            return null;
+        }
+
+        var fdt = config?.GetString("fdt") is { } fdtName ? images.Child(fdtName) : null;
+        if (fdt is not null && (fdt.GetString("compression") ?? "none") == "none" && FitData(data, fdt) is { } tree)
+        {
+            var merged = new byte[((code.Length + 7) & ~7) + tree.Length];
+            code.CopyTo(merged, 0);
+            tree.CopyTo(merged, merged.Length - tree.Length);
+            code = merged;
+        }
+
+        return new LoadableImage(name, code, load, firmware.GetUInt32("entry") ?? load);
     }
 
     /// <summary>"data", or external data ("data-offset" after the tree, "data-position" from the start).</summary>

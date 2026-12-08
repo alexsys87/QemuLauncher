@@ -16,7 +16,9 @@ name: qemu-xilinx
 # attaches it) and the I2C devices of each run. The same Linux also boots through U-Boot (mainline, packed
 # into BOOT.BIN by AMD's bootgen as PetaLinux does: FSBL, U-Boot, system.dtb at 0x100000) from an SD card
 # image, started the way QemuLauncher's "Through U-Boot" mode starts it (-device loader instead of the
-# FSBL). QemuLauncher downloads the zip itself for its Zynq-7000 one-click start (profile
+# FSBL), and through the Antminer S9 U-Boot (mainline bitmain_antminer_s9_defconfig) from a card laid out
+# for U-Boot's SPL: BOOT.BIN is the SPL, U-Boot proper is u-boot.img next to it, started in the SPL's
+# place (the SPL sets up the DDR controller QEMU does not have). QemuLauncher downloads the zip itself for its Zynq-7000 one-click start (profile
 # "armhf-zynq-xilinx").
 #
 # The tag has no version digits on purpose: QemuLauncher's updater ignores it. It is a pre-release so
@@ -59,7 +61,7 @@ jobs:
         id: cache
         with:
           path: guest
-          key: zynq-guest-linux-${{ env.LINUX_VERSION }}-uboot-${{ env.UBOOT_VERSION }}-v3
+          key: zynq-guest-linux-${{ env.LINUX_VERSION }}-uboot-${{ env.UBOOT_VERSION }}-v4
 
       - name: Build the kernel, device trees and initramfs
         if: steps.cache.outputs.cache-hit != 'true'
@@ -173,6 +175,28 @@ jobs:
           dd if=uboot/boot.fat of=guest/uboot-sd.img bs=512 seek=2048 conv=notrunc status=none
           # What QemuLauncher takes out of BOOT.BIN: U-Boot and the other partitions the FSBL loads.
           cp uboot/u-boot.bin uboot/system.dtb uboot/BOOT.BIN guest/
+
+          # The SPL layout of the Antminer S9 Alpine images: mainline S9 U-Boot, its SPL (spl/boot.bin) as
+          # BOOT.BIN and u-boot.img (legacy image, U-Boot with its device tree appended) next to it; the
+          # default environment boots through distro boot (boot.scr), as those images build it.
+          git clone -q --depth 1 -b "$UBOOT_VERSION" https://github.com/u-boot/u-boot.git u-boot-s9
+          make -s -C u-boot-s9 ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- bitmain_antminer_s9_defconfig
+          u-boot-s9/scripts/config --file u-boot-s9/.config --enable USE_BOOTCOMMAND --set-str BOOTCOMMAND "run distro_bootcmd"
+          make -s -C u-boot-s9 ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- olddefconfig
+          make -s -C u-boot-s9 -j"$(nproc)" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
+          mkdir -p s9
+          sed 's/boot.scr from the SD card/boot.scr from the S9 SD card/' uboot/boot.cmd > s9/boot.cmd
+          "$mkimage" -A arm -O linux -T script -C none -n boot -d s9/boot.cmd s9/boot.scr >/dev/null
+          truncate -s 63M s9/boot.fat
+          mkfs.vfat -F 32 -n BOOT s9/boot.fat >/dev/null
+          mcopy -i s9/boot.fat u-boot-s9/spl/boot.bin ::BOOT.BIN
+          mcopy -i s9/boot.fat u-boot-s9/u-boot.img s9/boot.scr guest/zImage guest/zynq-zybo.dtb uboot/uramdisk.image.gz ::
+          truncate -s 64M guest/s9-sd.img
+          printf 'label: dos\nstart=2048, type=c, bootable\n' | sfdisk -q guest/s9-sd.img
+          dd if=s9/boot.fat of=guest/s9-sd.img bs=512 seek=2048 conv=notrunc status=none
+          # What QemuLauncher takes from u-boot.img: the data after the 64-byte header.
+          tail -c +65 u-boot-s9/u-boot.img > guest/s9-u-boot.bin
+          cmp guest/s9-u-boot.bin u-boot-s9/u-boot.bin
           ls -la guest
 
       - uses: actions/upload-artifact@v6
@@ -327,7 +351,7 @@ jobs:
           # on AMD/Xilinx's QEMU), the SLCR as the FSBL leaves it, CPU1 parked in a WFI loop at 0xfffffff0
           # until Linux releases it, the board's device tree for arm-generic-fdt-7series, then what the FSBL
           # loads (system.dtb at 0x100000) and U-Boot, whose entry CPU0 starts at.
-          function UBootBoot($cpus, [bool]$genericFdt) {
+          function UBootBoot($cpus, [bool]$genericFdt, $uboot = 'u-boot.bin', [bool]$fsbl = $true) {
             $a = @('-boot', 'mode=5')
             foreach ($w in '0xf8000008,data=0xdf0d', '0xf8000140,data=0x500801', '0xf800012c,data=0x1ed044d',
                            '0xf8000108,data=0x1e008', '0xf8000910,data=0xf') {
@@ -338,8 +362,8 @@ jobs:
               for ($c = 1; $c -lt $cpus; $c++) { $a += @('-device', "loader,addr=0xfffffff0,cpu-num=$c") }
             }
             if ($genericFdt) { $a += @('-dtb', "$guest\zynq-zybo.dtb") }
-            $a + @('-device', "loader,file=$guest\system.dtb,addr=0x100000,force-raw=on",
-                   '-device', "loader,file=$guest\u-boot.bin,addr=0x4000000,force-raw=on",
+            if ($fsbl) { $a += @('-device', "loader,file=$guest\system.dtb,addr=0x100000,force-raw=on") }
+            $a + @('-device', "loader,file=$guest\$uboot,addr=0x4000000,force-raw=on",
                    '-device', 'loader,addr=0x4000000,cpu-num=0')
           }
 
@@ -398,6 +422,10 @@ jobs:
           $card = "$guest\uboot-sd.img"
           Boot 'uboot-generic-fdt-zybo' @('-machine', 'arm-generic-fdt-7series,linux=on') (UBootBoot 2 $true) 512 2 $true $card
           Boot 'uboot-zynq-a9' @('-machine', 'xilinx-zynq-a9') (UBootBoot 1 $false) 512 1 $true $card
+          # The S9 card: u-boot.img in place of the SPL, nothing at 0x100000 (no FSBL).
+          $card = "$guest\s9-sd.img"
+          Boot 'uboot-spl-generic-fdt-s9' @('-machine', 'arm-generic-fdt-7series,linux=on') (UBootBoot 2 $true 's9-u-boot.bin' $false) 512 2 $true $card
+          Boot 'uboot-spl-zynq-a9-s9' @('-machine', 'xilinx-zynq-a9') (UBootBoot 1 $false 's9-u-boot.bin' $false) 512 1 $true $card
 
       - uses: actions/upload-artifact@v6
         if: always()

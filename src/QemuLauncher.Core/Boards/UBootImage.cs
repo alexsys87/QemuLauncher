@@ -13,6 +13,32 @@ public static class UBootImage
     public const byte TypeRamdisk = 3;
     public const byte TypeMulti = 4;
     public const byte TypeScript = 6;
+    public const byte TypeFirmware = 5;
+
+    /// <summary>
+    /// U-Boot proper as U-Boot's SPL loads it from the card: u-boot.img as a legacy image (type firmware,
+    /// not compressed) with its load and entry addresses. Null for anything else (a FIT is read by the caller).
+    /// </summary>
+    public static LoadableImage? Firmware(byte[] data, string? name)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (Type(data) != TypeFirmware || data[31] != 0)
+        {
+            return null;
+        }
+
+        var size = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(12));
+        if (size == 0 || size > data.Length - HeaderSize)
+        {
+            return null;
+        }
+
+        return new LoadableImage(
+            name,
+            data.AsSpan(HeaderSize, (int)size).ToArray(),
+            BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(16)),
+            BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(20)));
+    }
 
     public static bool IsUImage(ReadOnlySpan<byte> data) =>
         data.Length >= HeaderSize && BinaryPrimitives.ReadUInt32BigEndian(data) == Magic;

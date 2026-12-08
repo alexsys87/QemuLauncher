@@ -63,7 +63,7 @@
   <data name="Home_AddExisting" xml:space="preserve"><value>Добавить существующую</value></data>
   <data name="Home_Refresh" xml:space="preserve"><value>Обновить список</value></data>
   <data name="Home_RunSdImage" xml:space="preserve"><value>Запустить образ Zynq-7000</value></data>
-  <data name="Home_RunSdImageHint" xml:space="preserve"><value>Только для образов SD-карт плат Xilinx Zynq-7000 (Zynq-7010/7020, .img); образы других плат (Raspberry Pi и прочих) не поддерживаются. Ядро, дерево устройств и аргументы загрузки берутся из загрузочного раздела (или запускается U-Boot из BOOT.BIN, см. «Через U-Boot»), создаётся и запускается машина. Файл можно также перетащить на эту страницу. Кнопка видна, когда установлен QEMU с qemu-system-arm.</value></data>
+  <data name="Home_RunSdImageHint" xml:space="preserve"><value>Только для образов SD-карт плат Xilinx Zynq-7000 (Zynq-7010/7020, .img); образы других плат (Raspberry Pi и прочих) не поддерживаются. Ядро, дерево устройств и аргументы загрузки берутся из загрузочного раздела (или запускается U-Boot из BOOT.BIN или u-boot.img, см. «Через U-Boot»), создаётся и запускается машина. Файл можно также перетащить на эту страницу. Кнопка видна, когда установлен QEMU с qemu-system-arm.</value></data>
   <data name="Home_NoQemuTitle" xml:space="preserve"><value>QEMU не установлен</value></data>
   <data name="Home_NoQemuText" xml:space="preserve"><value>Скачайте QEMU для Windows или укажите папку, где он установлен.</value></data>
   <data name="Home_OpenQemuPage" xml:space="preserve"><value>Установить QEMU</value></data>
@@ -231,7 +231,7 @@
   <data name="Sd_Reading" xml:space="preserve"><value>Чтение {0}…</value></data>
   <data name="Sd_Error_NoPartitions" xml:space="preserve"><value>{0} — не образ диска: в нём нет ни таблицы разделов, ни файловой системы FAT.{1}</value></data>
   <data name="Sd_Error_NoBootPartition" xml:space="preserve"><value>В {0} нет загрузочного раздела FAT.{1}</value></data>
-  <data name="Sd_Error_NoKernel" xml:space="preserve"><value>В загрузочном разделе {0} нет ни ядра (zImage, uImage, Image или FIT-образа: image.ub, *.itb, fitImage), ни BOOT.BIN с U-Boot, который мог бы его загрузить.{1}</value></data>
+  <data name="Sd_Error_NoKernel" xml:space="preserve"><value>В загрузочном разделе {0} нет ни ядра (zImage, uImage, Image или FIT-образа: image.ub, *.itb, fitImage), ни U-Boot (в BOOT.BIN или u-boot.img), который мог бы его загрузить.{1}</value></data>
   <data name="Sd_Error_NoDeviceTree" xml:space="preserve"><value>В загрузочном разделе {0} нет дерева устройств (.dtb или FIT-образа с ним), а без него Linux на Zynq не запустится.{1}</value></data>
   <data name="Sd_Error_UnsupportedCompression" xml:space="preserve"><value>FIT-образ в {0} сжат методом {1}; поддерживаются только несжатые и gzip.</value></data>
   <data name="Sd_Error_OtherBoard" xml:space="preserve"><value>{0} — не образ Zynq-7000: он для {1}. Так запускаются только образы SD-карт Zynq-7000; для других плат создайте машину вручную.</value></data>
@@ -243,13 +243,16 @@
   <data name="Sd_Note_BootBinIgnored" xml:space="preserve"><value>BOOT.BIN не используется: у QEMU нет BootROM, поэтому Linux запускается напрямую.</value></data>
   <data name="Sd_Note_BootBinEncrypted" xml:space="preserve"><value>BOOT.BIN зашифрован, поэтому его U-Boot запустить нельзя.</value></data>
   <data name="Sd_Note_UBoot" xml:space="preserve"><value>U-Boot из BOOT.BIN запускается вместо FSBL и загружает карту, как на плате (boot.scr, uEnv.txt, своё окружение); битстрим FPGA не загружается.</value></data>
+  <data name="Sd_Note_UBootSpl" xml:space="preserve"><value>BOOT.BIN — это SPL U-Boot, который в QEMU не запустить (он настраивает контроллер DDR, которого в QEMU нет): вместо него запускается U-Boot из {0}, как его запустил бы SPL, и загружает карту, как на плате (boot.scr, uEnv.txt, своё окружение).</value></data>
   <data name="Sd_Note_UBootPhy" xml:space="preserve"><value>Ethernet может не работать: U-Boot передаёт Linux дерево устройств с карты, где PHY не на адресе 7, как у xilinx-zynq-a9 в QEMU.</value></data>
-  <data name="Sd_Note_NoUBoot" xml:space="preserve"><value>В BOOT.BIN нет U-Boot, который программа может запустить (нет BOOT.BIN, он зашифрован или это не загрузочный образ Zynq-7000), поэтому Linux запускается напрямую.</value></data>
-  <data name="Sd_StartedUBoot" xml:space="preserve"><value>Машина «{0}» создана и запущена через U-Boot ({1} из BOOT.BIN), консоль на {2}.</value></data>
+  <data name="Sd_Note_NoUBoot" xml:space="preserve"><value>Нет U-Boot, который программа может запустить: в BOOT.BIN его нет (нет BOOT.BIN, он зашифрован или это не загрузочный образ Zynq-7000), и рядом с SPL нет u-boot.img, поэтому Linux запускается напрямую.</value></data>
+  <data name="Sd_StartedUBoot" xml:space="preserve"><value>Машина «{0}» создана и запущена через U-Boot ({1}), консоль на {2}.</value></data>
+  <data name="Sd_UBootInBootBin" xml:space="preserve"><value>{0} из BOOT.BIN</value></data>
+  <data name="Sd_UBootAfterSpl" xml:space="preserve"><value>{0} с карты, BOOT.BIN — его SPL</value></data>
   <data name="Sd_NotesKernelByUBoot" xml:space="preserve"><value>загружает U-Boot с карты</value></data>
-  <data name="Sd_NotesUBoot" xml:space="preserve"><value>U-Boot: {0} из BOOT.BIN, адрес загрузки {1}</value></data>
+  <data name="Sd_NotesUBoot" xml:space="preserve"><value>U-Boot: {0}, адрес загрузки {1}</value></data>
   <data name="Home_ThroughUBoot" xml:space="preserve"><value>Через U-Boot</value></data>
-  <data name="Home_ThroughUBootHint" xml:space="preserve"><value>Образы Zynq-7000 запускают U-Boot из BOOT.BIN вместо ядра: U-Boot загружает карту, как на плате (её boot.scr, uEnv.txt и окружение). Карты без ядра в загрузочном разделе всегда запускаются так.</value></data>
+  <data name="Home_ThroughUBootHint" xml:space="preserve"><value>Образы Zynq-7000 запускают U-Boot из BOOT.BIN (или u-boot.img, когда BOOT.BIN — это SPL U-Boot) вместо ядра: U-Boot загружает карту, как на плате (её boot.scr, uEnv.txt и окружение). Карты без ядра в загрузочном разделе всегда запускаются так.</value></data>
   <data name="Sd_Note_ProgrammableLogic" xml:space="preserve"><value>Устройства FPGA (PL) из дерева устройств не эмулируются.</value></data>
   <data name="Sd_Note_ConsoleUnknown" xml:space="preserve"><value>Неизвестно, на каком UART консоль, поэтому консоль подключена к UART1. Если консоль пустая, выберите в настройках машины последовательный порт 0 (UART0).</value></data>
   <data name="Sd_Note_CardEnlarged" xml:space="preserve"><value>QEMU нужна SD-карта размером со степень двойки, поэтому карта машины больше образа; лишнее место пустое.</value></data>

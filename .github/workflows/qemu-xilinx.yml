@@ -76,6 +76,9 @@ jobs:
           test -n "$deb"
           curl -fsSL "https://deb.debian.org/debian/$deb" -o busybox.deb
           dpkg-deb -x busybox.deb bb
+          # /bin/busybox in older packages, /usr/bin/busybox with the merged /usr.
+          busybox=$(find "$PWD/bb" -name busybox -type f -print -quit)
+          test -n "$busybox"
           cat > init <<'EOF'
           #!/bin/busybox sh
           /bin/busybox --install -s /bin
@@ -100,7 +103,7 @@ jobs:
           dir /sys 0755 0 0
           dir /dev 0755 0 0
           nod /dev/console 0600 0 0 c 5 1
-          file /bin/busybox $PWD/bb/bin/busybox 0755 0 0
+          file /bin/busybox $busybox 0755 0 0
           file /init $PWD/init 0755 0 0
           EOF
           "linux-$LINUX_VERSION/gen_init_cpio" initramfs.list | gzip -9 > guest/initramfs.cpio.gz

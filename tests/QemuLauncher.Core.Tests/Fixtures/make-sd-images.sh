@@ -275,7 +275,54 @@ truncate -s 64M uboot.img
 printf 'label: dos\nstart=2048, size=67584, type=c\nstart=69632, type=83\n' | sfdisk -q uboot.img
 dd if=ubootboot.fat of=uboot.img bs=512 seek=2048 conv=notrunc status=none
 
-for f in petalinux classic superfloppy s9 raspberrypi beaglebone fit-itb uboot; do
+# 9. U-Boot's SPL as BOOT.BIN (mkimage -T zynqimage), as in the Antminer S9 Alpine images: U-Boot proper
+#    is u-boot.img next to it (legacy image, type firmware: U-Boot with its device tree appended), the
+#    kernel is in fit.itb. spl-fit: the same with U-Boot proper as a FIT (SPL_LOAD_FIT, mkimage -f auto -E,
+#    device tree as a separate image) under a name of its own (uboot-s9.bin: found by its header), on a
+#    FAT12 card without partitions.
+python3 - <<'EOF'
+spl = b'\xfe\xff\xff\xea' + b'U-Boot SPL 2026.10 (QemuLauncher fixture)\0'
+open('spl.bin', 'wb').write(spl + bytes((-len(spl)) % 4) + bytes(range(256)) * 4)
+code = b'\xfe\xff\xff\xea' + b'U-Boot 2026.10 (QemuLauncher fixture)\0'
+open('u-boot-nodtb.bin', 'wb').write(code + bytes((-len(code)) % 8) + bytes(range(256)) * 8)
+EOF
+mkimage -T zynqimage -d spl.bin spl-BOOT.BIN >/dev/null
+cat u-boot-nodtb.bin s9.dtb > u-boot-dtb.bin
+mkimage -A arm -T firmware -C none -O u-boot -a 0x4000000 -e 0x4000000 -n "U-Boot 2026.10" -d u-boot-dtb.bin u-boot.img >/dev/null
+mkimage -f auto -A arm -T firmware -C none -O u-boot -a 0x4000000 -e 0x4000000 -E -n "U-Boot 2026.10" \
+    -b s9.dtb -d u-boot-nodtb.bin u-boot.itb >/dev/null
+cat > spl-fit.its <<'ITS'
+/dts-v1/;
+/ {
+    description = "S9 FIT";
+    #address-cells = <1>;
+    images {
+        kernel { data = /incbin/("zImage"); type = "kernel"; arch = "arm"; os = "linux"; compression = "none"; load = <0x8000>; entry = <0x8000>; };
+        fdt { data = /incbin/("s9.dtb"); type = "flat_dt"; arch = "arm"; compression = "none"; };
+    };
+    configurations { default = "conf"; conf { kernel = "kernel"; fdt = "fdt"; }; };
+};
+ITS
+mkimage -f spl-fit.its s9-fit.itb >/dev/null
+printf '%s\n' 'load mmc 0:1 0x10000000 fit.itb && load mmc 0:1 0x5000000 uInitrd && bootm 0x10000000 0x5000000' > spl.cmd
+mkimage -A arm -O linux -T script -C none -n boot -d spl.cmd spl.scr >/dev/null
+truncate -s 33M splboot.fat
+mkfs.fat -F 32 -n BOOT splboot.fat >/dev/null
+mcopy -i splboot.fat spl-BOOT.BIN ::BOOT.BIN
+mcopy -i splboot.fat u-boot.img uInitrd ::
+mcopy -i splboot.fat s9-fit.itb ::fit.itb
+mcopy -i splboot.fat spl.scr ::boot.scr
+truncate -s 64M spl.img
+printf 'label: dos\nstart=2048, size=67584, type=c\nstart=69632, type=83\n' | sfdisk -q spl.img
+dd if=splboot.fat of=spl.img bs=512 seek=2048 conv=notrunc status=none
+truncate -s 2M spl-fit.img
+mkfs.fat -F 12 -n BOOT spl-fit.img >/dev/null
+mcopy -i spl-fit.img spl-BOOT.BIN ::BOOT.BIN
+mcopy -i spl-fit.img u-boot.itb ::uboot-s9.bin
+mcopy -i spl-fit.img spl.scr ::boot.scr
+mcopy -i spl-fit.img s9.dtb ::devicetree.dtb
+
+for f in petalinux classic superfloppy s9 raspberrypi beaglebone fit-itb uboot spl spl-fit; do
     gzip -9 -n -c "$f.img" > "$out/$f.img.gz"
 done
 ls -la "$out"/*.img.gz

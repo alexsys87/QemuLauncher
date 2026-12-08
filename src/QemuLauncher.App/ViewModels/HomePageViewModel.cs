@@ -399,7 +399,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
             MessageText = LiveText.Of(() => string.Join(' ', new[]
             {
                 throughUBoot
-                    ? Loc.Format("Sd_StartedUBoot", name, image.UBoot!.Name ?? "BOOT.BIN", ConsoleText(image))
+                    ? Loc.Format("Sd_StartedUBoot", name, UBootText(image), ConsoleText(image))
                     : Loc.Format("Sd_Started", name, image.Kernel!.Source, image.DeviceTreeFile!.Source, ConsoleText(image)),
             }.Concat(Notes(image, isXilinx, cores, fallback?.ToString(), throughUBoot, wantUBoot))));
         }
@@ -447,7 +447,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         notes.Add(isXilinx ? Loc.Format("Sd_Note_XilinxQemu", cores) : Loc.Get("Sd_Note_UpstreamQemu"));
         if (throughUBoot)
         {
-            notes.Add(Loc.Get("Sd_Note_UBoot"));
+            notes.Add(image.UBootAfterSpl ? Loc.Format("Sd_Note_UBootSpl", image.UBoot!.Name) : Loc.Get("Sd_Note_UBoot"));
             if (!isXilinx && image.Notes.Contains(SdImageNote.PhyAddressMoved))
             {
                 notes.Add(Loc.Get("Sd_Note_UBootPhy"));
@@ -465,6 +465,12 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         return notes;
     }
 
+    /// <summary>Where U-Boot comes from: "u-boot.elf from BOOT.BIN", or u-boot.img next to the SPL.</summary>
+    private static string UBootText(ZynqSdImage image) =>
+        image.UBootAfterSpl
+            ? Loc.Format("Sd_UBootAfterSpl", image.UBoot!.Name)
+            : Loc.Format("Sd_UBootInBootBin", image.UBoot?.Name ?? "U-Boot");
+
     /// <summary>What was found, kept in the VM's notes.</summary>
     private static string Describe(ZynqSdImage image, IEnumerable<string> notes)
     {
@@ -476,7 +482,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         };
         if (image.UBoot is { } uBoot)
         {
-            lines.Add(Loc.Format("Sd_NotesUBoot", uBoot.Name ?? "BOOT.BIN", "0x" + uBoot.LoadAddress.ToString("x", System.Globalization.CultureInfo.InvariantCulture)));
+            lines.Add(Loc.Format("Sd_NotesUBoot", UBootText(image), "0x" + uBoot.LoadAddress.ToString("x", System.Globalization.CultureInfo.InvariantCulture)));
         }
 
         if (image.Ramdisk is { } ramdisk)

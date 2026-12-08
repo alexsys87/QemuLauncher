@@ -421,6 +421,100 @@ public sealed class ZynqSdImageTests
         Assert.True(image.CreateConfig(Zynq, "Board", "sd.qcow2", DiskFormat.Qcow2, files, throughUBoot: true).BootFromBootloader);
     }
 
+    [Fact]
+    public void Card_with_u_boot_spl_starts_u_boot_img_in_place_of_the_spl()
+    {
+        using var disk = Fixture("spl");
+        var image = ZynqSdImage.Analyze(disk, "spl.img");
+
+        // BOOT.BIN is U-Boot's SPL (mkimage -T zynqimage): no U-Boot in it, u-boot.img is next to it.
+        Assert.Null(image.Error);
+        Assert.True(image.CanBootKernel);
+        Assert.True(image.UBootAfterSpl);
+        Assert.Equal("u-boot.img", image.UBoot!.Name);
+        Assert.Equal(0x4000000u, image.UBoot.LoadAddress);
+        Assert.Equal(0x4000000u, image.UBoot.EntryAddress);
+        Assert.Empty(image.UBootFiles);
+        // The legacy header is gone: the data starts with U-Boot's first instruction, its device tree follows.
+        Assert.Equal(new byte[] { 0xfe, 0xff, 0xff, 0xea }, image.UBoot.Data.AsSpan(0, 4).ToArray());
+        Assert.True(FindTree(image.UBoot.Data) > 0);
+        Assert.Equal("fit.itb: fdt", image.DeviceTreeFile!.Source);
+
+        var folder = Path.Combine(Path.GetTempPath(), "qemulauncher-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var files = image.WriteBootFiles(folder);
+            Assert.Equal(image.UBoot.Data, File.ReadAllBytes(files.UBoot!));
+            var config = image.CreateConfig(Zynq, "S9", Path.Combine(folder, "sd.qcow2"), DiskFormat.Qcow2, files, throughUBoot: true);
+            Assert.True(config.BootFromBootloader);
+            Assert.Equal(0x4000000u, config.BootloaderAddress);
+            Assert.Empty(config.BootloaderFiles);
+            var line = Qemu.QemuCommandBuilder.Build(config, Zynq, null, folder, consolePort: 4555).ToCommandLine();
+            Assert.Contains(",addr=0x4000000,force-raw=on", line);
+            Assert.DoesNotContain("-kernel", line);
+
+            Assert.False(image.CreateConfig(Zynq, "S9", "sd.qcow2", DiskFormat.Qcow2, files).BootFromBootloader);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void U_boot_fit_next_to_the_spl_is_found_by_its_header_and_gets_its_device_tree_appended()
+    {
+        using var disk = Fixture("spl-fit");
+        var image = ZynqSdImage.Analyze(disk, "spl-fit.img");
+
+        // U-Boot proper as a FIT with external data (mkimage -f auto -E): firmware + its fdt, put together
+        // as the SPL does, the device tree at U-Boot's end (8-byte aligned), where U-Boot looks for it.
+        Assert.Null(image.Error);
+        Assert.False(image.CanBootKernel);
+        Assert.True(image.UBootAfterSpl);
+        // Its file has a name of its own: it is found by its header (a FIT with a U-Boot firmware image).
+        Assert.Equal("uboot-s9.bin", image.UBoot!.Name);
+        Assert.Equal(0x4000000u, image.UBoot.LoadAddress);
+        Assert.Equal(0x4000000u, image.UBoot.EntryAddress);
+        var tree = FindTree(image.UBoot.Data);
+        Assert.Equal(0, tree % 8);
+        Assert.Equal((image.OriginalDeviceTree ?? image.DeviceTreeFile)!.Data, image.UBoot.Data.AsSpan(tree).ToArray());
+    }
+
+    [Fact]
+    public void Only_u_boot_firmware_images_are_taken_as_u_boot_proper()
+    {
+        Assert.Null(UBootImage.Firmware(new byte[200], "u-boot.img"));
+        // A firmware image for another OS (mkimage -O linux -T firmware) is not U-Boot.
+        var other = new byte[128];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(other, UBootImage.Magic);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(other.AsSpan(12), 64);
+        other[28] = 5;
+        other[30] = UBootImage.TypeFirmware;
+        Assert.False(UBootImage.IsUBootFirmware(other));
+        Assert.Null(UBootImage.Firmware(other, "fw.img"));
+        other[28] = UBootImage.OsUBoot;
+        Assert.Equal(64, UBootImage.Firmware(other, "fw.img")!.Data.Length);
+        using var disk = Fixture("classic");
+        var uImage = ZynqSdImage.Analyze(disk, "c.img").Kernel!.Data;
+        Assert.Null(UBootImage.Firmware(uImage, "uImage"));
+        Assert.Null(ZynqSdImage.UBootProper(uImage, "uImage"));
+    }
+
+    /// <summary>Offset of the first flattened device tree (d00dfeed) at an 8-byte boundary.</summary>
+    private static int FindTree(byte[] data)
+    {
+        for (var i = 8; i + 4 <= data.Length; i += 8)
+        {
+            if (data[i] == 0xd0 && data[i + 1] == 0x0d && data[i + 2] == 0xfe && data[i + 3] == 0xed)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     private static int FindName(byte[] data, byte[] name)
     {
         for (var i = 0; i + name.Length <= data.Length; i += 32)

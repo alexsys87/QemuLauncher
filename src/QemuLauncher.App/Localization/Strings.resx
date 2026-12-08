@@ -63,7 +63,7 @@ Close QemuLauncher and unpack the archive over the current copy.</value></data>
   <data name="Home_AddExisting" xml:space="preserve"><value>Add existing</value></data>
   <data name="Home_Refresh" xml:space="preserve"><value>Reload the list</value></data>
   <data name="Home_RunSdImage" xml:space="preserve"><value>Run Zynq-7000 image</value></data>
-  <data name="Home_RunSdImageHint" xml:space="preserve"><value>Only for SD card images of Xilinx Zynq-7000 boards (Zynq-7010/7020, .img); images of other boards (Raspberry Pi and others) are not supported. The kernel, device tree and boot arguments are taken from the boot partition (or U-Boot from BOOT.BIN is started, see "Through U-Boot"), a VM is created and started. You can also drop the file onto this page. The button is shown when QEMU with qemu-system-arm is installed.</value></data>
+  <data name="Home_RunSdImageHint" xml:space="preserve"><value>Only for SD card images of Xilinx Zynq-7000 boards (Zynq-7010/7020, .img); images of other boards (Raspberry Pi and others) are not supported. The kernel, device tree and boot arguments are taken from the boot partition (or U-Boot from BOOT.BIN or u-boot.img is started, see "Through U-Boot"), a VM is created and started. You can also drop the file onto this page. The button is shown when QEMU with qemu-system-arm is installed.</value></data>
   <data name="Home_NoQemuTitle" xml:space="preserve"><value>QEMU is not installed</value></data>
   <data name="Home_NoQemuText" xml:space="preserve"><value>Download QEMU for Windows or choose the folder where it is installed.</value></data>
   <data name="Home_OpenQemuPage" xml:space="preserve"><value>Get QEMU</value></data>
@@ -231,7 +231,7 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Sd_Reading" xml:space="preserve"><value>Reading {0}…</value></data>
   <data name="Sd_Error_NoPartitions" xml:space="preserve"><value>{0} is not a disk image: it has no partition table and no FAT file system.{1}</value></data>
   <data name="Sd_Error_NoBootPartition" xml:space="preserve"><value>{0} has no FAT boot partition.{1}</value></data>
-  <data name="Sd_Error_NoKernel" xml:space="preserve"><value>The boot partition of {0} has no kernel (zImage, uImage, Image or a FIT image: image.ub, *.itb, fitImage) and no BOOT.BIN with U-Boot that could load one.{1}</value></data>
+  <data name="Sd_Error_NoKernel" xml:space="preserve"><value>The boot partition of {0} has no kernel (zImage, uImage, Image or a FIT image: image.ub, *.itb, fitImage) and no U-Boot (in BOOT.BIN or u-boot.img) that could load one.{1}</value></data>
   <data name="Sd_Error_NoDeviceTree" xml:space="preserve"><value>The boot partition of {0} has no device tree (.dtb, or a FIT image with one); Zynq Linux cannot start without it.{1}</value></data>
   <data name="Sd_Error_UnsupportedCompression" xml:space="preserve"><value>The FIT image in {0} is compressed with {1}; only uncompressed and gzip images are supported.</value></data>
   <data name="Sd_Error_OtherBoard" xml:space="preserve"><value>{0} is not a Zynq-7000 image: it is for {1}. Only Zynq-7000 SD card images can be started this way; create a VM for other boards manually.</value></data>
@@ -243,13 +243,16 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Sd_Note_BootBinIgnored" xml:space="preserve"><value>BOOT.BIN is not used: QEMU has no BootROM, so Linux is started directly.</value></data>
   <data name="Sd_Note_BootBinEncrypted" xml:space="preserve"><value>BOOT.BIN is encrypted, so its U-Boot cannot be started.</value></data>
   <data name="Sd_Note_UBoot" xml:space="preserve"><value>U-Boot from BOOT.BIN is started in place of the FSBL and boots the card as on the board (boot.scr, uEnv.txt, its environment); the FPGA bitstream is not loaded.</value></data>
+  <data name="Sd_Note_UBootSpl" xml:space="preserve"><value>BOOT.BIN is U-Boot's SPL, which QEMU cannot run (it sets up the DDR controller QEMU does not have): U-Boot from {0} is started in its place, as the SPL would start it, and boots the card as on the board (boot.scr, uEnv.txt, its environment).</value></data>
   <data name="Sd_Note_UBootPhy" xml:space="preserve"><value>Ethernet may not work: U-Boot gives Linux the card's own device tree, where the PHY is not at address 7 as on QEMU's xilinx-zynq-a9.</value></data>
-  <data name="Sd_Note_NoUBoot" xml:space="preserve"><value>BOOT.BIN has no U-Boot the program can start (no BOOT.BIN, encrypted, or not a Zynq-7000 boot image), so Linux is started directly.</value></data>
-  <data name="Sd_StartedUBoot" xml:space="preserve"><value>"{0}" is created and started through U-Boot ({1} from BOOT.BIN), console on {2}.</value></data>
+  <data name="Sd_Note_NoUBoot" xml:space="preserve"><value>No U-Boot the program can start: BOOT.BIN has none (no BOOT.BIN, encrypted, or not a Zynq-7000 boot image) and there is no U-Boot proper (u-boot.img) next to U-Boot's SPL, so Linux is started directly.</value></data>
+  <data name="Sd_StartedUBoot" xml:space="preserve"><value>"{0}" is created and started through U-Boot ({1}), console on {2}.</value></data>
+  <data name="Sd_UBootInBootBin" xml:space="preserve"><value>{0} from BOOT.BIN</value></data>
+  <data name="Sd_UBootAfterSpl" xml:space="preserve"><value>{0} from the card, BOOT.BIN is its SPL</value></data>
   <data name="Sd_NotesKernelByUBoot" xml:space="preserve"><value>loaded by U-Boot from the card</value></data>
-  <data name="Sd_NotesUBoot" xml:space="preserve"><value>U-Boot: {0} from BOOT.BIN, load address {1}</value></data>
+  <data name="Sd_NotesUBoot" xml:space="preserve"><value>U-Boot: {0}, load address {1}</value></data>
   <data name="Home_ThroughUBoot" xml:space="preserve"><value>Through U-Boot</value></data>
-  <data name="Home_ThroughUBootHint" xml:space="preserve"><value>Zynq-7000 images start U-Boot from BOOT.BIN instead of the kernel: U-Boot boots the card as on the board (its boot.scr, uEnv.txt and environment). Cards without a kernel on the boot partition always start this way.</value></data>
+  <data name="Home_ThroughUBootHint" xml:space="preserve"><value>Zynq-7000 images start U-Boot from BOOT.BIN (or u-boot.img when BOOT.BIN is U-Boot's SPL) instead of the kernel: U-Boot boots the card as on the board (its boot.scr, uEnv.txt and environment). Cards without a kernel on the boot partition always start this way.</value></data>
   <data name="Sd_Note_ProgrammableLogic" xml:space="preserve"><value>FPGA (PL) devices of the device tree are not emulated.</value></data>
   <data name="Sd_Note_ConsoleUnknown" xml:space="preserve"><value>The console UART is not known, so the console is connected to UART1. If the console stays empty, choose serial port 0 (UART0) in the VM settings.</value></data>
   <data name="Sd_Note_CardEnlarged" xml:space="preserve"><value>QEMU needs an SD card whose size is a power of two, so the VM's card is larger than the image; the extra space is empty.</value></data>

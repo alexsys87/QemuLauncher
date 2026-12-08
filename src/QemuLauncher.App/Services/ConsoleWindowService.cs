@@ -44,11 +44,10 @@ public sealed class ConsoleWindowService
             open.Close();
         }
 
-        var port = PortName(item.Vm.Config);
-        if (item.Process.Telnet is { } telnet)
-        {
-            port += ", " + Loc.Format("Vm_TelnetAddress", telnet.Address);
-        }
+        var serial = PortName(item.Vm.Config);
+        var port = item.Process.Telnet is { } telnet
+            ? LiveText.Of(() => serial + ", " + Loc.Format("Vm_TelnetAddress", telnet.Address))
+            : LiveText.Plain(serial)!;
 
         var window = new ConsoleWindow(item.Name, port, console, Path.Combine(item.Vm.Folder, "console.log"));
         _windows[item.Id] = window;

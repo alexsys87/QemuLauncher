@@ -10,6 +10,15 @@
     <conv:InverseBoolConverter x:Key="InverseBool" />
     <conv:ErrorSeverityConverter x:Key="ErrorSeverity" />
 
+    <!--
+        Combo box items with a localized Text (LocalizedOption). Not DisplayMemberPath: with it the closed
+        combo box keeps the selected item's text as it was when it was selected, so after a language switch
+        the selection stays in the old language. A template is bound to the item and follows the switch.
+    -->
+    <DataTemplate x:Key="LocalizedItem">
+        <TextBlock Text="{Binding Text}" />
+    </DataTemplate>
+
     <Style x:Key="SectionTitle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />

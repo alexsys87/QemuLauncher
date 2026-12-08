@@ -34,7 +34,7 @@ public sealed partial class QemuService : ObservableObject
 
     /// <summary>AMD/Xilinx's QEMU, downloaded by the program into <see cref="XilinxFolder"/>.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsXilinxInstalled), nameof(XilinxQemu))]
+    [NotifyPropertyChangedFor(nameof(IsXilinxInstalled), nameof(XilinxQemu), nameof(IsInstalled))]
     private QemuInstallation? _xilinxInstallation;
 
     [ObservableProperty]
@@ -69,7 +69,11 @@ public sealed partial class QemuService : ObservableObject
 
     public ArchitectureCatalog Catalog { get; }
 
-    public bool IsInstalled => Installation is not null;
+    /// <summary>
+    /// Some QEMU is there: the one in use or AMD/Xilinx's downloaded build (whose qemu-system-aarch64 also
+    /// runs the 32-bit ARM profiles), so the "QEMU is not installed" warning is not shown with only the latter.
+    /// </summary>
+    public bool IsInstalled => Installation is not null || XilinxInstallation is not null;
 
     /// <summary>
     /// AMD/Xilinx's QEMU: the one the program downloaded, else the installation in use when the user chose
@@ -184,6 +188,11 @@ public sealed partial class QemuService : ObservableObject
 
     private async Task SetXilinxInstallationAsync(QemuInstallation? installation)
     {
+        if (installation is not null)
+        {
+            installation.IsXilinx = true;
+        }
+
         XilinxInstallation = installation;
         XilinxVersion = null;
         if (installation?.SystemExecutables.FirstOrDefault(e => !Path.GetFileNameWithoutExtension(e).EndsWith('w')) is { } exe)
@@ -311,6 +320,10 @@ public sealed partial class QemuService : ObservableObject
         }
 
         InstallationIsXilinx = installation is not null && await HasXilinxMachineAsync(installation);
+        if (installation is not null)
+        {
+            installation.IsXilinx = InstallationIsXilinx;
+        }
     }
 
     /// <summary>The folder's qemu-system-aarch64 has AMD/Xilinx's arm-generic-fdt-7series machine.</summary>

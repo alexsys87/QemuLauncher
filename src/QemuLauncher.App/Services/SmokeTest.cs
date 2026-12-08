@@ -2,6 +2,10 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using QemuLauncher.App.Localization;
 using QemuLauncher.App.ViewModels;
 using QemuLauncher.App.Views;
 using QemuLauncher.App.Views.Pages;
@@ -36,7 +40,7 @@ public static class SmokeTest
         var stream = guest.GetStream();
         await stream.WriteAsync(Encoding.UTF8.GetBytes("U-Boot\r\n\u001b[32mOK\u001b[0m Привет\r\n"), cts.Token);
 
-        var window = new ConsoleWindow("Smoke", "serial1", console, null);
+        var window = new ConsoleWindow("Smoke", LiveText.Plain("serial1")!, console, null);
         window.Show();
         try
         {
@@ -103,6 +107,85 @@ public static class SmokeTest
         }
     }
 
+    /// <summary>
+    /// Every page is shown in Russian (with a message made in Russian: the editor's "name required"
+    /// error), then the language is switched to English: no visible text may stay in Russian.
+    /// </summary>
+    private static async Task LanguageSwitchAsync(MainWindow window, VmEditorPageViewModel editor, Action<string> step)
+    {
+        AppearanceService.ApplyLanguage(LanguageMode.Russian);
+        await Task.Delay(300);
+        foreach (var page in Pages)
+        {
+            window.ShowPage(page);
+            await Task.Delay(300);
+        }
+
+        window.ShowPage(typeof(VmEditorPage));
+        editor.LoadBlank();
+        editor.Name = string.Empty;
+        editor.SaveCommand.Execute(null);
+        await Task.Delay(300);
+        if (editor.Error is null || !HasCyrillic(editor.Error))
+        {
+            throw new InvalidOperationException("The editor shows no Russian error for an empty name: " + editor.Error);
+        }
+
+        step("language Russian: " + editor.Error);
+
+        AppearanceService.ApplyLanguage(LanguageMode.English);
+        await Task.Delay(300);
+        var stale = new List<string>();
+        foreach (var page in Pages.Prepend(typeof(VmEditorPage)))
+        {
+            if (page != typeof(VmEditorPage))
+            {
+                window.ShowPage(page);
+            }
+
+            await Task.Delay(400);
+            stale.AddRange(CyrillicText(window).Select(t => $"{page.Name}: {t}"));
+        }
+
+        if (stale.Count > 0)
+        {
+            throw new InvalidOperationException("Russian text left after switching to English: " + string.Join(" | ", stale.Distinct()));
+        }
+
+        step("language English: no Russian text left on any page");
+    }
+
+    /// <summary>
+    /// Visible text of the window with Cyrillic letters. Text boxes (the user's input) are skipped, and so is
+    /// "Русский", the name of the language, which is shown in Russian in every language.
+    /// </summary>
+    private static List<string> CyrillicText(DependencyObject root)
+    {
+        var found = new List<string>();
+        void Walk(DependencyObject node)
+        {
+            if (node is UIElement { IsVisible: false } or TextBox)
+            {
+                return;
+            }
+
+            if (node is TextBlock { Text: { } text } && HasCyrillic(text) && text != "Русский")
+            {
+                found.Add(text);
+            }
+
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+            {
+                Walk(VisualTreeHelper.GetChild(node, i));
+            }
+        }
+
+        Walk(root);
+        return found;
+    }
+
+    private static bool HasCyrillic(string text) => text.Any(c => c is >= '\u0400' and <= '\u04FF');
+
     public static async Task<int> RunAsync(MainWindow window, AppearanceService appearance, VmEditorPageViewModel editor, QemuService qemu)
     {
         var log = new List<string>();
@@ -137,12 +220,7 @@ public static class SmokeTest
 
             await ConsoleWindowAsync(Step);
 
-            foreach (var language in new[] { LanguageMode.English, LanguageMode.Russian })
-            {
-                AppearanceService.ApplyLanguage(language);
-                await Task.Delay(300);
-                Step($"language {language}");
-            }
+            await LanguageSwitchAsync(window, editor, Step);
 
             foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark, AppTheme.System })
             {

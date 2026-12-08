@@ -170,7 +170,7 @@ public sealed class ZynqSdImageTests
         try
         {
             var files = image.WriteBootFiles(folder);
-            Assert.Equal(image.Kernel!.Data, File.ReadAllBytes(files.Kernel));
+            Assert.Equal(image.Kernel!.Data, File.ReadAllBytes(files.Kernel!));
             Assert.Equal("system.dtb", Path.GetFileName(files.DeviceTree));
             Assert.Null(files.Ramdisk);
 
@@ -263,7 +263,7 @@ public sealed class ZynqSdImageTests
         cpus.Children.Add(new DtNode("cpu@1"));
         Assert.Equal(2, ZynqSdImage.CountCpus(tree));
 
-        var files = ("zImage", "system.dtb", (string?)null);
+        var files = new SdBootFiles("zImage", "system.dtb", null, null);
         Assert.Equal(1, image.CreateConfig(Zynq, "Board", "sd.qcow2", DiskFormat.Qcow2, files).Cores);
         var xilinx = ArchitectureCatalog.BuiltIn.First(p => p.Id == ArchitectureCatalog.ZynqXilinxId);
         var config = image.CreateConfig(xilinx, "Board", "sd.qcow2", DiskFormat.Qcow2, files);
@@ -353,6 +353,72 @@ public sealed class ZynqSdImageTests
         Assert.NotNull(DeviceTree.Find(tree, "/memory"));
         Assert.Null(DeviceTree.Resolve(tree, "serial1"));
         Assert.Throws<InvalidDataException>(() => DeviceTree.Parse(new byte[64]));
+    }
+
+    [Fact]
+    public void Card_without_a_kernel_boots_through_u_boot_from_boot_bin()
+    {
+        using var disk = Fixture("uboot");
+        var image = ZynqSdImage.Analyze(disk, "uboot.img");
+
+        // Only BOOT.BIN and boot.scr on the FAT: the kernel is on the root file system, U-Boot loads it.
+        Assert.Null(image.Error);
+        Assert.Null(image.Kernel);
+        Assert.False(image.CanBootKernel);
+        Assert.Equal("u-boot.elf", image.UBoot!.Name);
+        Assert.Equal(0x4000000u, image.UBoot.LoadAddress);
+        Assert.Equal(0x4000000u, image.UBoot.EntryAddress);
+        Assert.Equal("BOOT.BIN: system.dtb", image.DeviceTreeFile!.Source);
+        // The FSBL also loads system.dtb at 0x100000, where U-Boot looks for its device tree first.
+        var dtb = Assert.Single(image.UBootFiles);
+        Assert.Equal(0x100000u, dtb.LoadAddress);
+        Assert.Equal(image.DeviceTreeFile.Data, dtb.Data.AsSpan(0, image.DeviceTreeFile.Data.Length).ToArray());
+        Assert.True(DeviceTree.IsDeviceTree(image.DeviceTreeFile.Data));
+        Assert.Equal(1, image.ConsoleUart);
+        Assert.DoesNotContain(SdImageNote.BootBinEncrypted, image.Notes);
+
+        var folder = Path.Combine(Path.GetTempPath(), "qemulauncher-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var files = image.WriteBootFiles(folder);
+            Assert.Null(files.Kernel);
+            Assert.Equal(ZynqSdImage.UBootFileName, Path.GetFileName(files.UBoot));
+            Assert.Equal(image.UBoot.Data, File.ReadAllBytes(files.UBoot!));
+
+            var config = image.CreateConfig(Zynq, "Board", Path.Combine(folder, "sd.qcow2"), DiskFormat.Qcow2, files);
+            Assert.True(config.BootFromBootloader);
+            Assert.Equal(files.UBoot, config.BootloaderPath);
+            Assert.Equal(0x4000000u, config.BootloaderAddress);
+            Assert.Equal(0x4000000u, config.BootloaderEntry);
+            var loaded = Assert.Single(config.BootloaderFiles);
+            Assert.Equal(0x100000u, loaded.Address);
+            Assert.Equal(dtb.Data, File.ReadAllBytes(loaded.Path));
+
+            var line = Qemu.QemuCommandBuilder.Build(config, Zynq, null, folder, consolePort: 4555).ToCommandLine();
+            Assert.Contains("xilinx-zynq-a9,boot-mode=sd", line);
+            Assert.Contains(",addr=0x4000000,force-raw=on", line);
+            Assert.True(line.IndexOf(",addr=0x100000,force-raw=on", StringComparison.Ordinal) < line.IndexOf(",addr=0x4000000,force-raw=on", StringComparison.Ordinal));
+            Assert.DoesNotContain("-kernel", line);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Card_with_a_kernel_and_u_boot_starts_the_kernel_unless_asked()
+    {
+        using var disk = Fixture("uboot");
+        var image = ZynqSdImage.Analyze(disk, "uboot.img");
+        var files = new SdBootFiles("zImage", "system.dtb", null, "u-boot.bin");
+
+        var direct = image.CreateConfig(Zynq, "Board", "sd.qcow2", DiskFormat.Qcow2, files);
+        Assert.False(direct.BootFromBootloader);
+        Assert.Equal("u-boot.bin", direct.BootloaderPath);
+        Assert.Equal("zImage", direct.KernelPath);
+
+        Assert.True(image.CreateConfig(Zynq, "Board", "sd.qcow2", DiskFormat.Qcow2, files, throughUBoot: true).BootFromBootloader);
     }
 
     private static int FindName(byte[] data, byte[] name)

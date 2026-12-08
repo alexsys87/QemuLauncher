@@ -223,6 +223,82 @@ public sealed class QemuCommandBuilderTests
     }
 
     [Fact]
+    public void U_boot_on_arm_generic_fdt_7series_is_loaded_with_the_board_in_its_post_fsbl_state()
+    {
+        var profile = Arch(ArchitectureCatalog.ZynqXilinxId);
+        var vm = VmConfig.CreateFor(profile, "board");
+        vm.Cores = 2;
+        vm.KernelPath = "zImage"; // kept, but not used in this mode
+        vm.DtbPath = "system.dtb";
+        vm.BootFromBootloader = true;
+        vm.BootloaderPath = @"C:\vms\a,b\u-boot.bin";
+        vm.BootloaderAddress = 0x4000000;
+        vm.BootloaderEntry = 0x4000000;
+        vm.Disks.Add(new VmDisk { Path = "sdcard.qcow2" });
+        var cmd = QemuCommandBuilder.Build(vm, profile, null, Path.GetTempPath());
+
+        Has(cmd, "-machine | arm-generic-fdt-7series,linux=on");
+        Has(cmd, "-smp | 2");
+        Has(cmd, "-boot | mode=5"); // SD card boot mode for U-Boot
+        Has(cmd, "-device | loader,addr=0xf8000008,data=0xdf0d,data-len=4"); // SLCR unlocked first
+        Has(cmd, "-device | loader,addr=0xfffffff0,data=0xeafffffde320f003,data-len=8 | -device | loader,addr=0xfffffff0,cpu-num=1");
+        Has(cmd, "-dtb | system.dtb");
+        Has(cmd, @"-device | loader,file=C:\vms\a,,b\u-boot.bin,addr=0x4000000,force-raw=on | -device | loader,addr=0x4000000,cpu-num=0");
+        HasNot(cmd, "-kernel");
+        HasNot(cmd, "bootindex");
+        Assert.DoesNotContain(cmd.Problems, p => p.Kind == ProblemKind.NoBootDevice);
+
+        // The SLCR unlock comes before the other register writes.
+        var devices = cmd.Arguments.Where(a => a.StartsWith("loader,addr=0xf8", StringComparison.Ordinal)).ToList();
+        Assert.Equal("loader,addr=0xf8000008,data=0xdf0d,data-len=4", devices[0]);
+        Assert.Equal(5, devices.Count);
+    }
+
+    [Fact]
+    public void U_boot_on_upstream_xilinx_zynq_a9_uses_the_boot_mode_property_and_one_core()
+    {
+        var profile = Arch(ArchitectureCatalog.ZynqId);
+        var vm = VmConfig.CreateFor(profile, "board");
+        vm.Cores = 2;
+        vm.DtbPath = "system.dtb";
+        vm.BootFromBootloader = true;
+        vm.BootloaderPath = "u-boot.bin";
+        vm.BootloaderAddress = 0x4000000;
+        vm.BootloaderEntry = 0x4000100;
+        var cmd = QemuCommandBuilder.Build(vm, profile, null, Path.GetTempPath());
+
+        Has(cmd, "-machine | xilinx-zynq-a9,boot-mode=sd");
+        HasNot(cmd, "-boot | mode=5"); // upstream QEMU has no such -boot option
+        Has(cmd, "-smp | 1");
+        Assert.Contains(cmd.Problems, p => p.Kind == ProblemKind.ZynqSingleCore);
+        HasNot(cmd, "cpu-num=1");
+        HasNot(cmd, "-dtb"); // the board is fixed
+        Has(cmd, "-device | loader,addr=0x4000100,cpu-num=0");
+
+        // The same profile on AMD/Xilinx's QEMU (its qemu-system-aarch64 standing in for qemu-system-arm):
+        // its SLCR ignores the machine property and takes the pins from -boot mode=.
+        using (var temp = new TempDir())
+        {
+            File.WriteAllText(Path.Combine(temp.Path, "qemu-system-aarch64.exe"), string.Empty);
+            var xilinx = QemuInstallation.TryOpen(temp.Path)!;
+            xilinx.IsXilinx = true;
+            var onFork = QemuCommandBuilder.Build(vm, profile, xilinx, temp.Path);
+            Has(onFork, "-machine | xilinx-zynq-a9");
+            HasNot(onFork, "boot-mode=sd");
+            Has(onFork, "-boot | mode=5");
+            Has(onFork, "-smp | 1");
+        }
+
+        // Turned off: the kernel is booted as before.
+        vm.BootFromBootloader = false;
+        vm.KernelPath = "zImage";
+        var kernel = QemuCommandBuilder.Build(vm, profile, null, Path.GetTempPath());
+        Has(kernel, "-machine | xilinx-zynq-a9");
+        Has(kernel, "-kernel | zImage");
+        HasNot(kernel, "loader");
+    }
+
+    [Fact]
     public void Command_line_round_trips_through_windows_quoting()
     {
         string[] args = ["plain", "with space", "quote\"inside", @"C:\path with\", "", @"a\\b"];

@@ -11,6 +11,12 @@ namespace QemuLauncher.Core.Boards;
 /// <param name="Source">Where it came from, for the user: "zImage", "image.ub: kernel@1".</param>
 public sealed record BootFile(string FileName, byte[] Data, string Source);
 
+/// <summary>Paths of the boot files written into the VM folder (<see cref="ZynqSdImage.WriteBootFiles"/>).</summary>
+/// <param name="Kernel">Null when the card has no kernel the program can find (U-Boot loads it).</param>
+/// <param name="UBoot">U-Boot taken from BOOT.BIN (raw, for QEMU's loader), or null.</param>
+/// <param name="UBootFiles">The other partitions of BOOT.BIN the FSBL loads (<see cref="ZynqSdImage.UBootFiles"/>), written next to it.</param>
+public sealed record SdBootFiles(string? Kernel, string DeviceTree, string? Ramdisk, string? UBoot, IReadOnlyList<VmMemoryFile>? UBootFiles = null);
+
 /// <summary>Why an SD card image cannot be started.</summary>
 public enum SdImageError
 {
@@ -20,7 +26,7 @@ public enum SdImageError
     /// <summary>No partition holds a readable FAT file system (the boot partition).</summary>
     NoBootPartition,
 
-    /// <summary>No zImage/uImage/Image and no image.ub with a kernel.</summary>
+    /// <summary>No zImage/uImage/Image, no image.ub with a kernel, and no U-Boot in BOOT.BIN to load one.</summary>
     NoKernel,
 
     /// <summary>No .dtb and no device tree in image.ub; Zynq Linux cannot start without one.</summary>
@@ -44,6 +50,9 @@ public enum SdImageNote
 {
     /// <summary>BOOT.BIN (FSBL, bitstream, U-Boot) is not used: QEMU starts Linux directly.</summary>
     BootBinIgnored,
+
+    /// <summary>BOOT.BIN is encrypted (AES key in eFUSE/BBRAM): its U-Boot cannot be used.</summary>
+    BootBinEncrypted,
 
     /// <summary>The device tree describes FPGA (PL) devices, which QEMU does not emulate.</summary>
     ProgrammableLogic,
@@ -74,10 +83,11 @@ public enum BootArgumentsSource
 }
 
 /// <summary>
-/// Reads an SD card image of a Zynq-7000 board (Zynq-7010/7020) and prepares it for QEMU's
-/// xilinx-zynq-a9 machine. QEMU has no BootROM, so BOOT.BIN cannot be run: the kernel, device tree and
-/// ramdisk are taken from the FAT boot partition (separate files or the FIT image image.ub) and started
-/// with -kernel/-dtb/-initrd; the card itself is attached as the SD card.
+/// Reads an SD card image of a Zynq-7000 board (Zynq-7010/7020) and prepares it for QEMU. QEMU has no
+/// BootROM, so BOOT.BIN is not run as a whole. Either the kernel, device tree and ramdisk are taken from
+/// the FAT boot partition (separate files or a FIT image such as image.ub) and started with
+/// -kernel/-dtb/-initrd, or U-Boot is taken out of BOOT.BIN (<see cref="UBoot"/>) and started instead of
+/// the FSBL, and boots the card as on the board. The card itself is attached as the SD card.
 /// </summary>
 public sealed partial class ZynqSdImage
 {
@@ -98,6 +108,9 @@ public sealed partial class ZynqSdImage
     /// <summary>Extensions of FIT images: "image.ub" (PetaLinux), "fit.itb" (mkimage -f), "*.fit".</summary>
     private static readonly string[] FitExtensions = [".ub", ".itb", ".fit"];
     private static readonly string[] ScriptNames = ["boot.scr", "boot.cmd", "uboot.scr"];
+
+    /// <summary>BOOT.BIN holds the FSBL, the bitstream (a few MB) and U-Boot; larger files are not read.</summary>
+    private const long MaxBootBinSize = 64L << 20;
 
     private ZynqSdImage(string imagePath, long imageSize, IReadOnlyList<DiskPartition> partitions)
     {
@@ -136,6 +149,21 @@ public sealed partial class ZynqSdImage
     public int? CpuCount { get; private set; }
 
     public BootFile? Ramdisk { get; private set; }
+
+    /// <summary>
+    /// The image the FSBL in BOOT.BIN hands off to, normally U-Boot, with its load and entry addresses;
+    /// null when there is no usable BOOT.BIN (none, not a Zynq-7000 boot image, encrypted).
+    /// </summary>
+    public LoadableImage? UBoot { get; private set; }
+
+    /// <summary>
+    /// What the FSBL loads besides <see cref="UBoot"/> (system.dtb at 0x100000...), put into memory before
+    /// U-Boot starts.
+    /// </summary>
+    public IReadOnlyList<LoadableImage> UBootFiles { get; private set; } = [];
+
+    /// <summary>The kernel can be started directly (-kernel); otherwise only U-Boot can boot the card.</summary>
+    public bool CanBootKernel => Kernel is not null;
 
     public string BootArguments { get; private set; } = DefaultConsole;
 
@@ -210,9 +238,9 @@ public sealed partial class ZynqSdImage
     /// Writes the kernel, device tree and ramdisk into <paramref name="folder"/>. <paramref name="movePhy"/>:
     /// the device tree with the PHY at QEMU's address (xilinx-zynq-a9), else the card's own one.
     /// </summary>
-    public (string Kernel, string DeviceTree, string? Ramdisk) WriteBootFiles(string folder, bool movePhy = true)
+    public SdBootFiles WriteBootFiles(string folder, bool movePhy = true)
     {
-        if (Error is not null || Kernel is null || DeviceTreeFile is null)
+        if (Error is not null || DeviceTreeFile is null || (Kernel is null && UBoot is null))
         {
             throw new InvalidOperationException("The image cannot be started.");
         }
@@ -225,15 +253,30 @@ public sealed partial class ZynqSdImage
             return path;
         }
 
-        return (Write(Kernel), Write(movePhy ? DeviceTreeFile : OriginalDeviceTree ?? DeviceTreeFile), Ramdisk is null ? null : Write(Ramdisk));
+        return new SdBootFiles(
+            Kernel is null ? null : Write(Kernel),
+            Write(movePhy ? DeviceTreeFile : OriginalDeviceTree ?? DeviceTreeFile),
+            Ramdisk is null ? null : Write(Ramdisk),
+            UBoot is null ? null : Write(new BootFile(UBootFileName, UBoot.Data, "BOOT.BIN")),
+            UBoot is null ? [] : UBootFiles.Select((f, i) => new VmMemoryFile
+            {
+                Path = Write(new BootFile(FormattableString.Invariant($"fsbl-load-{i + 1}-{f.LoadAddress:x8}.bin"), f.Data, "BOOT.BIN")),
+                Address = f.LoadAddress,
+            }).ToList());
     }
+
+    /// <summary>File name of U-Boot (raw, taken out of BOOT.BIN) in the VM folder.</summary>
+    public const string UBootFileName = "u-boot.bin";
 
     /// <summary>
     /// The VM: <paramref name="sdDisk"/> (normally a qcow2 overlay over the image, <see cref="SdCardSize"/>
-    /// large) on the SD slot, direct kernel boot, NAT network, the console in the QEMU window.
+    /// large) on the SD slot, NAT network, the console in the program's console window. It boots the kernel
+    /// directly, or through U-Boot with <paramref name="throughUBoot"/> (or when there is no kernel); both
+    /// sets of files are kept so the editor can switch.
     /// </summary>
-    public VmConfig CreateConfig(ArchitectureProfile profile, string name, string sdDisk, DiskFormat sdFormat, (string Kernel, string DeviceTree, string? Ramdisk) files)
+    public VmConfig CreateConfig(ArchitectureProfile profile, string name, string sdDisk, DiskFormat sdFormat, SdBootFiles files, bool throughUBoot = false)
     {
+        ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(profile);
         var config = VmConfig.CreateFor(profile, name);
         config.MemoryMb = MemoryMb ?? profile.DefaultMemoryMb;
@@ -244,6 +287,15 @@ public sealed partial class ZynqSdImage
         config.Disks.Add(new VmDisk { Path = sdDisk, Format = sdFormat });
         config.KernelPath = files.Kernel;
         config.DtbPath = files.DeviceTree;
+        if (UBoot is not null && files.UBoot is not null)
+        {
+            config.BootloaderPath = files.UBoot;
+            config.BootloaderAddress = UBoot.LoadAddress;
+            config.BootloaderEntry = UBoot.EntryAddress;
+            config.BootloaderFiles = files.UBootFiles?.ToList() ?? [];
+            config.BootFromBootloader = throughUBoot || files.Kernel is null;
+        }
+
         config.InitrdPath = files.Ramdisk;
         config.KernelArguments = BootArguments;
         config.Network = NetworkMode.User;
@@ -283,9 +335,30 @@ public sealed partial class ZynqSdImage
                 .Select(f => ((string, FatEntry)?)f)
                 .FirstOrDefault();
 
-        if (files.Any(f => string.Equals(f.Entry.Name, "BOOT.BIN", StringComparison.OrdinalIgnoreCase)))
+        byte[]? bootBin = null;
+        ZynqBootImage? bootImage = null;
+        if (files.FirstOrDefault(f => string.Equals(f.Entry.Name, "BOOT.BIN", StringComparison.OrdinalIgnoreCase)) is { Entry: not null } bootBinFile)
         {
             Notes.Add(SdImageNote.BootBinIgnored);
+            if (bootBinFile.Entry.Size < MaxBootBinSize)
+            {
+                bootBin = boot.ReadAll(bootBinFile.Entry);
+                bootImage = ZynqBootImage.Parse(bootBin);
+            }
+
+            if (bootImage is { IsZynqMp: true })
+            {
+                Fail(SdImageError.NotZynq7000);
+                return;
+            }
+
+            if (bootImage?.IsEncrypted == true)
+            {
+                Notes.Add(SdImageNote.BootBinEncrypted);
+            }
+
+            UBoot = bootImage?.ExtractHandoff(bootBin!);
+            UBootFiles = UBoot is null ? [] : bootImage!.ExtractFsblLoads(bootBin!);
         }
         else if (RaspberryPiFiles.Count(name => files.Any(f => string.Equals(f.Entry.Name, name, StringComparison.OrdinalIgnoreCase))) >= 2
                  || files.Any(f => f.Entry.Name.StartsWith("bcm27", StringComparison.OrdinalIgnoreCase) && f.Entry.Name.EndsWith(".dtb", StringComparison.OrdinalIgnoreCase)))
@@ -352,6 +425,12 @@ public sealed partial class ZynqSdImage
             }
         }
 
+        // 3. PetaLinux 2020+ puts system.dtb into BOOT.BIN as a data partition (the FSBL loads it at 0x100000).
+        if (DeviceTreeFile is null && bootImage is not null && bootImage.FindDeviceTree(bootBin!) is { } bootDtb)
+        {
+            DeviceTreeFile = new BootFile("system.dtb", bootDtb.Data, "BOOT.BIN: " + (bootDtb.Name ?? "dtb"));
+        }
+
         var linuxPartition = Partitions.FirstOrDefault(p => p.Kind == PartitionKind.Linux)
                              ?? Partitions.Skip(1).FirstOrDefault(p => p.Kind == PartitionKind.Other);
         if (Ramdisk is null && Named(RamdiskNames) is { } ramdisk && (IsReferenced(ramdisk.Entry.Name) || linuxPartition is null))
@@ -359,7 +438,8 @@ public sealed partial class ZynqSdImage
             Ramdisk = RamdiskFile(boot.ReadAll(ramdisk.Entry), ramdisk.Path);
         }
 
-        if (Kernel is null)
+        // Without a kernel the card can still boot through U-Boot, which loads it (e.g. from the root file system).
+        if (Kernel is null && UBoot is null)
         {
             Fail(SdImageError.NoKernel);
             return;

@@ -29,7 +29,9 @@ public sealed partial class ConsoleWindow : FluentWindow
     private static string? s_page;
 
     private readonly SerialConsole _console;
-    private readonly string _portName;
+    private readonly LiveText _portName;
+    private readonly string _vmName;
+    private string? _fallbackReason;
     private readonly string? _logPath;
     private readonly ConcurrentQueue<byte[]> _pending = new();
     private readonly Decoder _fallbackDecoder = Encoding.UTF8.GetDecoder();
@@ -39,21 +41,22 @@ public sealed partial class ConsoleWindow : FluentWindow
     private bool _fallback;
     private bool _closed;
 
-    public ConsoleWindow(string vmName, string portName, SerialConsole console, string? logPath)
+    public ConsoleWindow(string vmName, LiveText portName, SerialConsole console, string? logPath)
     {
         ArgumentNullException.ThrowIfNull(console);
         InitializeComponent();
         _console = console;
         _portName = portName;
         _logPath = logPath;
-        Title = Loc.Format("Console_Title", vmName);
-        TitleBar.Title = Title;
+        _vmName = vmName;
+        UpdateTexts();
         _console.ConnectionChanged += OnConnectionChanged;
-        UpdateStatus();
+        Loc.Instance.CultureChanged += OnCultureChanged;
         Loaded += async (_, _) => await InitializeTerminalAsync();
         Closed += (_, _) =>
         {
             _closed = true;
+            Loc.Instance.CultureChanged -= OnCultureChanged;
             _console.ConnectionChanged -= OnConnectionChanged;
             _console.Detach(OnOutput);
         };
@@ -301,6 +304,20 @@ public sealed partial class ConsoleWindow : FluentWindow
 
     private void OnConnectionChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(UpdateStatus);
 
+    /// <summary>The texts set from code (the XAML ones follow by themselves) in the new language.</summary>
+    private void OnCultureChanged(object? sender, EventArgs e) => UpdateTexts();
+
+    private void UpdateTexts()
+    {
+        Title = Loc.Format("Console_Title", _vmName);
+        TitleBar.Title = Title;
+        UpdateStatus();
+        if (_fallbackReason is not null)
+        {
+            FallbackNote.Text = Loc.Format("Console_NoWebView2", _fallbackReason);
+        }
+    }
+
     private void UpdateStatus()
     {
         Status.Text = _console.IsConnected
@@ -370,6 +387,7 @@ public sealed partial class ConsoleWindow : FluentWindow
         _fallback = true;
         Web.Visibility = Visibility.Collapsed;
         Fallback.Visibility = Visibility.Visible;
+        _fallbackReason = reason;
         FallbackNote.Text = Loc.Format("Console_NoWebView2", reason);
         Attach();
         FallbackInput.Focus();

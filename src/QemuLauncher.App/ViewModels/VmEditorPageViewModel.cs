@@ -58,7 +58,7 @@ public sealed partial class DiskRowViewModel : ObservableObject
 /// <summary>Creates or edits one VM. The command line preview follows every change.</summary>
 public sealed partial class VmEditorPageViewModel : LocalizedViewModel
 {
-    private static readonly HashSet<string> PreviewProperties = [nameof(CommandPreview), nameof(ProblemsText), nameof(Error), nameof(IsBusy), nameof(Title)];
+    private static readonly HashSet<string> PreviewProperties = [nameof(CommandPreview), nameof(ProblemsText), nameof(Error), nameof(ErrorText), nameof(IsBusy), nameof(Title)];
 
     private readonly VmManager _manager;
     private readonly QemuService _qemu;
@@ -112,6 +112,21 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
 
     [ObservableProperty]
     private string _dtbPath = string.Empty;
+
+    /// <summary>Start the bootloader image (U-Boot) instead of the kernel, see <see cref="VmConfig.BootFromBootloader"/>.</summary>
+    [ObservableProperty]
+    private bool _bootFromBootloader;
+
+    [ObservableProperty]
+    private string _bootloaderPath = string.Empty;
+
+    /// <summary>Load address, hexadecimal (0x4000000).</summary>
+    [ObservableProperty]
+    private string _bootloaderAddress = string.Empty;
+
+    /// <summary>Entry address, hexadecimal; empty = the load address.</summary>
+    [ObservableProperty]
+    private string _bootloaderEntry = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNetwork))]
@@ -168,7 +183,11 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
     private string? _problemsText;
 
     [ObservableProperty]
-    private string? _error;
+    [NotifyPropertyChangedFor(nameof(Error))]
+    private LiveText? _errorText;
+
+    /// <summary><see cref="ErrorText"/> in the current language (it follows a language switch).</summary>
+    public string? Error => ErrorText?.ToString();
 
     [ObservableProperty]
     private bool _isBusy;
@@ -298,6 +317,10 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
             InitrdPath = c.InitrdPath ?? string.Empty;
             KernelArguments = c.KernelArguments ?? string.Empty;
             DtbPath = c.DtbPath ?? string.Empty;
+            BootFromBootloader = c.BootFromBootloader;
+            BootloaderPath = c.BootloaderPath ?? string.Empty;
+            BootloaderAddress = c.BootloaderPath is null && c.BootloaderAddress == 0 ? string.Empty : HexAddress(c.BootloaderAddress);
+            BootloaderEntry = c.BootloaderEntry == c.BootloaderAddress ? string.Empty : HexAddress(c.BootloaderEntry);
             SelectedNetwork = NetworkOptions.First(n => n.Value == c.Network);
             NetworkDevice = c.NetworkDevice ?? profile.NetworkDevice;
             PortForwards = string.Join(", ", c.PortForwards);
@@ -311,7 +334,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
             RtcLocalTime = c.RtcLocalTime;
             ExtraArguments = c.ExtraArguments;
             Notes = c.Notes;
-            Error = null;
+            ErrorText = null;
             IsRunning = running;
             _baseConfig = c;
         }
@@ -328,7 +351,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
     private VmConfig _baseConfig = new();
 
     /// <summary>The form as a configuration (fields that equal the architecture's default are stored as null).</summary>
-    private VmConfig ToConfig(out string? error)
+    private VmConfig ToConfig(out LiveText? error)
     {
         error = null;
         var profile = SelectedArchitecture!;
@@ -351,6 +374,26 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         c.InitrdPath = NullIfEmpty(InitrdPath);
         c.KernelArguments = NullIfEmpty(KernelArguments);
         c.DtbPath = NullIfEmpty(DtbPath);
+        c.BootloaderPath = NullIfEmpty(BootloaderPath);
+        c.BootFromBootloader = BootFromBootloader && c.BootloaderPath is not null;
+        if (TryParseAddress(BootloaderAddress, 0, out var load))
+        {
+            c.BootloaderAddress = load;
+        }
+        else
+        {
+            error = LiveText.Format("Editor_BadAddress", BootloaderAddress.Trim());
+        }
+
+        if (TryParseAddress(BootloaderEntry, c.BootloaderAddress, out var entry))
+        {
+            c.BootloaderEntry = entry;
+        }
+        else
+        {
+            error = LiveText.Format("Editor_BadAddress", BootloaderEntry.Trim());
+        }
+
         c.Network = SelectedNetwork.Value;
         c.NetworkDevice = SameAs(NetworkDevice, profile.NetworkDevice);
         if (PortForward.TryParseList(PortForwards, out var forwards, out var bad))
@@ -359,7 +402,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         }
         else
         {
-            error = Loc.Format("Editor_BadPortForward", bad);
+            error = LiveText.Format("Editor_BadPortForward", bad);
         }
 
         c.Display = SelectedDisplay.Value;
@@ -376,7 +419,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         }
         else
         {
-            error = Loc.Format("Editor_BadTelnetPort", ConsoleTelnetPort.Trim());
+            error = LiveText.Format("Editor_BadTelnetPort", ConsoleTelnetPort.Trim());
         }
         c.VideoDevice = SameAs(VideoDevice, profile.VideoDevice);
         c.UsbTablet = UsbTablet;
@@ -385,10 +428,30 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         c.Notes = Notes;
         if (c.Name.Length == 0)
         {
-            error = Loc.Get("Editor_NameRequired");
+            error = LiveText.Get("Editor_NameRequired");
         }
 
         return c;
+    }
+
+    private static string HexAddress(uint value) => "0x" + value.ToString("x", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>A hexadecimal address, with or without 0x; empty gives <paramref name="empty"/>.</summary>
+    internal static bool TryParseAddress(string text, uint empty, out uint value)
+    {
+        var s = text.Trim();
+        if (s.Length == 0)
+        {
+            value = empty;
+            return true;
+        }
+
+        if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            s = s[2..];
+        }
+
+        return uint.TryParse(s, System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out value);
     }
 
     private string PlannedFolder => _folder ?? Path.Combine(_manager.VmsFolder, VmStore.SafeFolderName(Name));
@@ -426,6 +489,13 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         AcceleratorOptions = profile.Accelerators.Prepend("auto").Append("tcg").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    /// <summary>The problems list is text made from localized strings: make it again in the new language.</summary>
+    protected override void OnCultureChanged()
+    {
+        UpdatePreview();
+        base.OnCultureChanged();
+    }
+
     private void UpdatePreview()
     {
         if (_loading || SelectedArchitecture is null)
@@ -439,7 +509,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         var problems = command.Problems.Select(VmManager.Describe).ToList();
         if (error is not null)
         {
-            problems.Insert(0, error);
+            problems.Insert(0, error.ToString());
         }
 
         ProblemsText = problems.Count == 0 ? null : string.Join(Environment.NewLine, problems);
@@ -456,7 +526,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         var config = ToConfig(out var error);
         if (error is not null)
         {
-            Error = error;
+            ErrorText = error;
             return;
         }
 
@@ -464,12 +534,12 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
         {
             var folder = _folder ?? _manager.NewFolderFor(config.Name);
             _manager.Save(new StoredVm(config, folder));
-            Error = null;
+            ErrorText = null;
             _navigator.Show(typeof(HomePage));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Error = ex.Message;
+            ErrorText = LiveText.Plain(ex.Message);
         }
     }
 
@@ -504,11 +574,11 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
             if (failure is null)
             {
                 Disks.Add(new DiskRowViewModel { Path = path, Format = NewDiskFormat });
-                Error = null;
+                ErrorText = null;
             }
             else
             {
-                Error = Loc.Format("Editor_DiskCreateFailed", failure);
+                ErrorText = LiveText.Format("Editor_DiskCreateFailed", failure);
             }
         }
         finally
@@ -550,6 +620,9 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
     private void BrowseInitrd() => InitrdPath = DialogService.OpenFile("Filter_All") ?? InitrdPath;
 
     [RelayCommand]
+    private void BrowseBootloader() => BootloaderPath = DialogService.OpenFile("Filter_All") ?? BootloaderPath;
+
+    [RelayCommand]
     private void BrowseDtb() => DtbPath = DialogService.OpenFile("Filter_Dtb") ?? DtbPath;
 
     [RelayCommand]
@@ -579,7 +652,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
             var (machines, cpus) = await _qemu.QueryChoicesAsync(profile);
             if (machines.Count == 0 && cpus.Count == 0)
             {
-                Error = Loc.Format("Editor_QueryFailed", profile.ExecutableFileName);
+                ErrorText = LiveText.Format("Editor_QueryFailed", profile.ExecutableFileName);
                 return;
             }
 
@@ -589,7 +662,7 @@ public sealed partial class VmEditorPageViewModel : LocalizedViewModel
             CpuOptions = profile.Cpus.Concat(cpus.Select(c => c.Name)).Distinct().ToList();
             Machine = machine;
             Cpu = cpu;
-            Error = null;
+            ErrorText = null;
         }
         finally
         {

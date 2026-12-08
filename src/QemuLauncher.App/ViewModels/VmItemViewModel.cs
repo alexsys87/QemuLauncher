@@ -24,7 +24,11 @@ public sealed partial class VmItemViewModel : LocalizedViewModel, IDisposable
     private VmState _state;
 
     [ObservableProperty]
-    private string? _lastError;
+    [NotifyPropertyChangedFor(nameof(LastError))]
+    private LiveText? _lastErrorText;
+
+    /// <summary><see cref="LastErrorText"/> in the current language (it follows a language switch).</summary>
+    public string? LastError => LastErrorText?.ToString();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Name), nameof(ArchitectureName), nameof(Summary), nameof(Id))]
@@ -84,7 +88,7 @@ public sealed partial class VmItemViewModel : LocalizedViewModel, IDisposable
     public void Attach(VmProcess process)
     {
         Process = process;
-        LastError = null;
+        LastErrorText = null;
         State = VmState.Running;
         OnPropertyChanged(nameof(HasConsole));
         OnPropertyChanged(nameof(TelnetText));
@@ -122,7 +126,7 @@ public sealed partial class VmItemViewModel : LocalizedViewModel, IDisposable
             // QEMU prints the reason ("could not open disk image…") and exits with 1.
             if (exitCode != 0)
             {
-                LastError = Loc.Format("Vm_ExitedWithError", exitCode, output.Length > 0 ? output : "—");
+                LastErrorText = LiveText.Format("Vm_ExitedWithError", exitCode, output.Length > 0 ? output : "—");
             }
         });
     }

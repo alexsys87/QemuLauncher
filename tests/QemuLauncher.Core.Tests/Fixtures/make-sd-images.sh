@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the small SD card images used by ZynqSdImageTests (stored gzip'ed next to this script).
 # Kernels and ramdisks are dummies: the tests check that the right files are found, not that they boot.
-# Needs: dosfstools, mtools, u-boot-tools (mkimage), device-tree-compiler (dtc), fdisk (sfdisk), python3.
+# Needs: dosfstools, mtools, u-boot-tools (mkimage), device-tree-compiler (dtc), fdisk (sfdisk), python3,
+# and bootgen (https://github.com/Xilinx/bootgen, "make"; set BOOTGEN to its path) for uboot.img.
 # Usage (from the repository root):  bash tests/QemuLauncher.Core.Tests/Fixtures/make-sd-images.sh
 set -euo pipefail
 out="$(cd "$(dirname "$0")" && pwd)"
@@ -228,7 +229,53 @@ truncate -s 64M fit-itb.img
 printf 'label: dos\nstart=2048, size=67584, type=c\nstart=69632, type=83\n' | sfdisk -q fit-itb.img
 dd if=itbboot.fat of=fit-itb.img bs=512 seek=2048 conv=notrunc status=none
 
-for f in petalinux classic superfloppy s9 raspberrypi beaglebone fit-itb; do
+# 8. U-Boot boot: a real BOOT.BIN made by bootgen (PetaLinux 2020+ layout: FSBL, bitstream, U-Boot,
+#    system.dtb as a data partition at 0x100000). The FAT has no kernel and no device tree: boot.scr
+#    loads the kernel from /boot of the Linux partition, so only booting through U-Boot can start it.
+python3 - <<'EOF'
+import struct
+def elf(path, vaddr, payload):
+    eh = b'\x7fELF' + bytes([1, 1, 1, 0]) + bytes(8)
+    eh += struct.pack('<HHIIIIIHHHHHH', 2, 40, 1, vaddr, 52, 0, 0x5000000, 52, 32, 1, 40, 0, 0)
+    ph = struct.pack('<IIIIIIII', 1, 0x1000, vaddr, vaddr, len(payload), len(payload), 5, 0x1000)
+    data = eh + ph
+    open(path, 'wb').write(data + bytes(0x1000 - len(data)) + payload)
+elf('fsbl.elf', 0x0, b'FSBL' + bytes(252))
+uboot = b'\xfe\xff\xff\xea' + b'U-Boot 2024.01 (QemuLauncher fixture)\0'
+elf('u-boot.elf', 0x4000000, uboot + bytes((-len(uboot)) % 4) + bytes(range(256)) * 16)
+def field(tag, text):
+    b = text.encode() + b'\0'
+    return tag + struct.pack('>H', len(b)) + b
+bits = b'\xff' * 32 + bytes.fromhex('000000bb11220044ffffffffffffffffaa995566') + bytes(44)
+bit = bytes.fromhex('00090ff00ff00ff00ff0000001') + field(b'a', 'system_wrapper;UserID=0XFFFFFFFF') \
+    + field(b'b', '7z010clg400') + field(b'c', '2026/12/08') + field(b'd', '12:00:00') + b'e' + struct.pack('>I', len(bits)) + bits
+open('system.bit', 'wb').write(bit)
+EOF
+cp board-uart1.dtb system.dtb
+cat > uboot.bif <<'BIF'
+the_ROM_image:
+{
+	[bootloader] fsbl.elf
+	system.bit
+	u-boot.elf
+	[load=0x100000] system.dtb
+}
+BIF
+"${BOOTGEN:-bootgen}" -arch zynq -image uboot.bif -o uboot-BOOT.BIN -w on >/dev/null
+cat > uboot.cmd <<'CMD'
+load mmc 0:2 0x8000 /boot/zImage
+bootz 0x8000 - 0x100000
+CMD
+mkimage -A arm -O linux -T script -C none -n boot -d uboot.cmd uboot.scr >/dev/null
+truncate -s 33M ubootboot.fat
+mkfs.fat -F 32 -n BOOT ubootboot.fat >/dev/null
+mcopy -i ubootboot.fat uboot-BOOT.BIN ::BOOT.BIN
+mcopy -i ubootboot.fat uboot.scr ::boot.scr
+truncate -s 64M uboot.img
+printf 'label: dos\nstart=2048, size=67584, type=c\nstart=69632, type=83\n' | sfdisk -q uboot.img
+dd if=ubootboot.fat of=uboot.img bs=512 seek=2048 conv=notrunc status=none
+
+for f in petalinux classic superfloppy s9 raspberrypi beaglebone fit-itb uboot; do
     gzip -9 -n -c "$f.img" > "$out/$f.img.gz"
 done
 ls -la "$out"/*.img.gz

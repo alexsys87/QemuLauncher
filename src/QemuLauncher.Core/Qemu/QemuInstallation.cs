@@ -30,6 +30,13 @@ public sealed class QemuInstallation
     /// <summary>File names such as "qemu-system-x86_64.exe", sorted.</summary>
     public IReadOnlyList<string> SystemExecutables { get; }
 
+    /// <summary>
+    /// AMD/Xilinx's fork of QEMU (set by the program once it knows, from its machine list). Its Zynq-7000
+    /// SLCR takes the boot mode pins from "-boot mode=N", which upstream QEMU rejects, and ignores the
+    /// machine's boot-mode property that upstream uses.
+    /// </summary>
+    public bool IsXilinx { get; set; }
+
     /// <summary>Architecture suffixes of <see cref="SystemExecutables"/>: "x86_64", "aarch64", "arm", …</summary>
     public IEnumerable<string> EmulatedArchitectures =>
         SystemExecutables.Select(e => Path.GetFileNameWithoutExtension(e)["qemu-system-".Length..])

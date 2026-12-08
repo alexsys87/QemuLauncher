@@ -66,6 +66,14 @@ public sealed class VmDisk
     public VmDisk Clone() => (VmDisk)MemberwiseClone();
 }
 
+/// <summary>A file QEMU copies into the guest's memory at <see cref="Address"/> (-device loader).</summary>
+public sealed class VmMemoryFile
+{
+    public string Path { get; set; } = string.Empty;
+
+    public uint Address { get; set; }
+}
+
 public sealed class PortForward
 {
     public string Protocol { get; set; } = "tcp";
@@ -159,6 +167,27 @@ public sealed class VmConfig
     public string? KernelArguments { get; set; }
 
     public string? DtbPath { get; set; }
+
+    /// <summary>
+    /// Boot through a bootloader put straight into memory instead of -kernel: U-Boot from BOOT.BIN on a
+    /// Zynq-7000, which then loads the kernel itself as on the board. <see cref="DtbPath"/> stays the
+    /// hardware description of arm-generic-fdt-7series; the kernel fields are kept but not used.
+    /// </summary>
+    public bool BootFromBootloader { get; set; }
+
+    /// <summary>Raw image of the bootloader (u-boot.bin), loaded at <see cref="BootloaderAddress"/>.</summary>
+    public string? BootloaderPath { get; set; }
+
+    public uint BootloaderAddress { get; set; }
+
+    /// <summary>Where the first CPU starts (U-Boot's text base).</summary>
+    public uint BootloaderEntry { get; set; }
+
+    /// <summary>
+    /// More files put into memory before the bootloader starts, as the FSBL does with the other partitions
+    /// of BOOT.BIN (system.dtb at 0x100000, where U-Boot looks for its device tree first).
+    /// </summary>
+    public List<VmMemoryFile> BootloaderFiles { get; set; } = [];
 
     public NetworkMode Network { get; set; } = NetworkMode.User;
 

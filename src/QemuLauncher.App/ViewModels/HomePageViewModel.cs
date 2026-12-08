@@ -21,16 +21,22 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
     private readonly Navigator _navigator;
     private readonly VmEditorPageViewModel _editor;
     private readonly ConsoleWindowService _consoles;
+    private readonly SettingsService _settings;
 
     [ObservableProperty]
-    private string? _message;
+    [NotifyPropertyChangedFor(nameof(Message))]
+    private LiveText? _messageText;
+
+    /// <summary><see cref="MessageText"/> in the current language (it follows a language switch).</summary>
+    public string? Message => MessageText?.ToString();
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RunSdImageCommand))]
     private bool _isImporting;
 
-    public HomePageViewModel(VmManager manager, DialogService dialogs, Navigator navigator, VmEditorPageViewModel editor, ConsoleWindowService consoles)
+    public HomePageViewModel(VmManager manager, DialogService dialogs, Navigator navigator, VmEditorPageViewModel editor, ConsoleWindowService consoles, SettingsService settings)
     {
+        _settings = settings;
         _consoles = consoles;
         _manager = manager;
         _dialogs = dialogs;
@@ -65,6 +71,21 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
     public bool CanRunZynqImages => CanUseXilinx || UpstreamZynq() is not null;
 
     public QemuService Qemu { get; }
+
+    /// <summary>"Through U-Boot": Zynq-7000 images start U-Boot from BOOT.BIN instead of the kernel (kept in the settings).</summary>
+    public bool ZynqThroughUBoot
+    {
+        get => _settings.Settings.ZynqThroughUBoot;
+        set
+        {
+            if (_settings.Settings.ZynqThroughUBoot != value)
+            {
+                _settings.Settings.ZynqThroughUBoot = value;
+                _settings.Save();
+                OnPropertyChanged();
+            }
+        }
+    }
 
     public System.Collections.ObjectModel.ObservableCollection<VmItemViewModel> Machines => _manager.Machines;
 
@@ -119,14 +140,14 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         {
             if (await DownloadXilinxAsync() is { } failure)
             {
-                item.LastError = Loc.Format("Sd_XilinxDownloadFailed", failure);
+                item.LastErrorText = LiveText.Format("Sd_XilinxDownloadFailed", failure);
                 return;
             }
 
-            Message = null;
+            MessageText = null;
         }
 
-        item.LastError = _manager.Start(item);
+        item.LastErrorText = _manager.Start(item);
     }
 
     /// <summary>
@@ -140,12 +161,12 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
             return null;
         }
 
-        Message = Loc.Get("Sd_XilinxLooking");
+        MessageText = LiveText.Get("Sd_XilinxLooking");
         try
         {
             var progress = new Progress<DownloadProgress>(p =>
-                Message = Loc.Format("Sd_XilinxDownloading", Formatting.Size(p.BytesReceived), Formatting.Size(p.TotalBytes)));
-            await Qemu.EnsureXilinxAsync(progress, () => Message = Loc.Get("Sd_XilinxExtracting"));
+                MessageText = LiveText.Of(() => Loc.Format("Sd_XilinxDownloading", Formatting.Size(p.BytesReceived), Formatting.Size(p.TotalBytes))));
+            await Qemu.EnsureXilinxAsync(progress, () => MessageText = LiveText.Get("Sd_XilinxExtracting"));
             return null;
         }
         catch (Exception ex) when (ex is HttpRequestException or QemuDownloadException or TaskCanceledException or IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
@@ -186,7 +207,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         else
         {
             await Control(item, p => p.PauseAsync());
-            if (item.Process is not null && item.LastError is null)
+            if (item.Process is not null && item.LastErrorText is null)
             {
                 item.State = VmState.Paused;
             }
@@ -232,7 +253,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Message = ex.Message;
+            MessageText = LiveText.Plain(ex.Message);
         }
     }
 
@@ -251,7 +272,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         if (item is not null && _manager.BuildCommand(item.Vm) is { } command)
         {
             Clipboard.SetText(command.ToCommandLine());
-            Message = Loc.Get("Vm_CommandCopied");
+            MessageText = LiveText.Get("Vm_CommandCopied");
         }
     }
 
@@ -260,7 +281,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
     {
         if (DialogService.PickFolder(Loc.Get("Vm_AddExistingTitle"), _manager.VmsFolder) is { } folder)
         {
-            Message = _manager.AddExisting(folder) ? null : Loc.Format("Vm_NotAVmFolder", folder);
+            MessageText = _manager.AddExisting(folder) ? null : LiveText.Format("Vm_NotAVmFolder", folder);
         }
     }
 
@@ -285,8 +306,9 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
 
     /// <summary>
     /// Reads the boot partition of <paramref name="imagePath"/> (kernel, device tree, ramdisk, boot
-    /// arguments, console UART), creates a VM whose SD card is a qcow2 overlay over the image (the image
-    /// itself is not changed) and starts it.
+    /// arguments, console UART, U-Boot in BOOT.BIN), creates a VM whose SD card is a qcow2 overlay over the
+    /// image (the image itself is not changed) and starts it: the kernel directly, or U-Boot when
+    /// <see cref="ZynqThroughUBoot"/> is on or the boot partition has no kernel.
     /// </summary>
     public async Task RunSdImageFileAsync(string imagePath)
     {
@@ -297,7 +319,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
 
         if (ZynqProfile is null && ZynqXilinxProfile is null)
         {
-            Message = Loc.Get("Sd_NoZynqArchitecture");
+            MessageText = LiveText.Get("Sd_NoZynqArchitecture");
             return;
         }
 
@@ -309,12 +331,12 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
             ArchitectureProfile? profile = null;
             QemuInstallation? qemu = null;
             QemuInstallation? imageTool = null;
-            string? fallback = null;
+            LiveText? fallback = null;
             if (CanUseXilinx && ZynqXilinxProfile is { } xilinxProfile)
             {
                 if (await DownloadXilinxAsync() is { } failure)
                 {
-                    fallback = Loc.Format("Sd_XilinxFallback", failure);
+                    fallback = LiveText.Format("Sd_XilinxFallback", failure);
                 }
                 else if (Qemu.XilinxQemu is { } xilinx && xilinx.Supports(xilinxProfile)
                          && (xilinx.ImageTool is not null || Qemu.Installation?.ImageTool is not null))
@@ -324,7 +346,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
                 }
                 else
                 {
-                    fallback = Loc.Format("Sd_XilinxFallback", Qemu.XilinxQemu?.Root ?? QemuService.XilinxFolder);
+                    fallback = LiveText.Format("Sd_XilinxFallback", Qemu.XilinxQemu?.Root ?? QemuService.XilinxFolder);
                 }
             }
 
@@ -333,7 +355,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
                 if (UpstreamZynq() is not { } upstream)
                 {
                     var zynq = ZynqProfile ?? ZynqXilinxProfile!;
-                    Message = string.Join(' ', new[] { fallback, Loc.Format("Sd_NeedQemuArm", zynq.ExecutableFileName, zynq.DisplayName) }.OfType<string>());
+                    MessageText = LiveText.Join(fallback, LiveText.Format("Sd_NeedQemuArm", zynq.ExecutableFileName, zynq.DisplayName));
                     return;
                 }
 
@@ -342,11 +364,11 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
             }
 
             var isXilinx = profile.Build == QemuBuild.Xilinx;
-            Message = Loc.Format("Sd_Reading", Path.GetFileName(imagePath));
+            MessageText = LiveText.Format("Sd_Reading", Path.GetFileName(imagePath));
             var image = await Task.Run(() => ZynqSdImage.Analyze(imagePath));
             if (image.Error is { } error)
             {
-                Message = Loc.Format($"Sd_Error_{error}", Path.GetFileName(imagePath), image.ErrorDetail ?? string.Empty);
+                MessageText = LiveText.Format($"Sd_Error_{error}", Path.GetFileName(imagePath), image.ErrorDetail ?? string.Empty);
                 return;
             }
 
@@ -357,26 +379,33 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
             var sd = Path.Combine(folder, "sdcard.qcow2");
             if (await _manager.Qemu.CreateOverlayAsync(sd, imagePath, image.SdCardSize, imageTool) is { } overlayFailure)
             {
-                Message = Loc.Format("Sd_OverlayFailed", overlayFailure);
+                MessageText = LiveText.Format("Sd_OverlayFailed", overlayFailure);
                 TryDeleteFolder(folder);
                 return;
             }
 
-            var config = image.CreateConfig(profile, name, sd, DiskFormat.Qcow2, files);
-            var notes = Notes(image, isXilinx, config.Cores, fallback);
-            config.Notes = Describe(image, notes);
+            var wantUBoot = ZynqThroughUBoot;
+            var config = image.CreateConfig(profile, name, sd, DiskFormat.Qcow2, files, wantUBoot);
+            var throughUBoot = config.BootFromBootloader;
+            var cores = config.Cores;
+            // The VM's notes keep the language they were written in; the message follows a language switch.
+            config.Notes = Describe(image, Notes(image, isXilinx, cores, fallback?.ToString(), throughUBoot, wantUBoot));
             _manager.Save(new StoredVm(config, folder));
             if (Machines.FirstOrDefault(m => m.Id == config.Id) is { } item)
             {
-                item.LastError = _manager.Start(item);
+                item.LastErrorText = _manager.Start(item);
             }
 
-            Message = string.Join(' ', new[] { Loc.Format("Sd_Started", name, image.Kernel!.Source, image.DeviceTreeFile!.Source, ConsoleText(image)) }
-                .Concat(notes));
+            MessageText = LiveText.Of(() => string.Join(' ', new[]
+            {
+                throughUBoot
+                    ? Loc.Format("Sd_StartedUBoot", name, image.UBoot!.Name ?? "BOOT.BIN", ConsoleText(image))
+                    : Loc.Format("Sd_Started", name, image.Kernel!.Source, image.DeviceTreeFile!.Source, ConsoleText(image)),
+            }.Concat(Notes(image, isXilinx, cores, fallback?.ToString(), throughUBoot, wantUBoot))));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Message = Loc.Format("Sd_Failed", ex.Message);
+            MessageText = LiveText.Format("Sd_Failed", ex.Message);
         }
         finally
         {
@@ -403,10 +432,11 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
     };
 
     /// <summary>
-    /// The notes on the image and on the QEMU it runs on. The moved PHY only concerns xilinx-zynq-a9:
-    /// AMD/Xilinx's machine gets the card's device tree unchanged.
+    /// The notes on the image and on the QEMU it runs on. The moved PHY only concerns xilinx-zynq-a9 with
+    /// the kernel started directly: AMD/Xilinx's machine gets the card's device tree unchanged, and U-Boot
+    /// passes Linux the card's own one.
     /// </summary>
-    private static List<string> Notes(ZynqSdImage image, bool isXilinx, int cores, string? fallback)
+    private static List<string> Notes(ZynqSdImage image, bool isXilinx, int cores, string? fallback, bool throughUBoot, bool wantUBoot)
     {
         var notes = new List<string>();
         if (fallback is not null)
@@ -415,8 +445,22 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         }
 
         notes.Add(isXilinx ? Loc.Format("Sd_Note_XilinxQemu", cores) : Loc.Get("Sd_Note_UpstreamQemu"));
+        if (throughUBoot)
+        {
+            notes.Add(Loc.Get("Sd_Note_UBoot"));
+            if (!isXilinx && image.Notes.Contains(SdImageNote.PhyAddressMoved))
+            {
+                notes.Add(Loc.Get("Sd_Note_UBootPhy"));
+            }
+        }
+        else if (wantUBoot)
+        {
+            notes.Add(Loc.Get("Sd_Note_NoUBoot"));
+        }
+
         notes.AddRange(image.Notes
-            .Where(n => !(isXilinx && n == SdImageNote.PhyAddressMoved))
+            .Where(n => !((isXilinx || throughUBoot) && n == SdImageNote.PhyAddressMoved))
+            .Where(n => !(throughUBoot && n == SdImageNote.BootBinIgnored))
             .Select(n => Loc.Get($"Sd_Note_{n}")));
         return notes;
     }
@@ -427,9 +471,14 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         var lines = new List<string>
         {
             Loc.Format("Sd_NotesImage", image.ImagePath),
-            Loc.Format("Sd_NotesKernel", image.Kernel!.Source),
+            Loc.Format("Sd_NotesKernel", image.Kernel?.Source ?? Loc.Get("Sd_NotesKernelByUBoot")),
             Loc.Format("Sd_NotesDeviceTree", image.DeviceTreeFile!.Source),
         };
+        if (image.UBoot is { } uBoot)
+        {
+            lines.Add(Loc.Format("Sd_NotesUBoot", uBoot.Name ?? "BOOT.BIN", "0x" + uBoot.LoadAddress.ToString("x", System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
         if (image.Ramdisk is { } ramdisk)
         {
             lines.Add(Loc.Format("Sd_NotesRamdisk", ramdisk.Source));
@@ -454,7 +503,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         }
         catch (Exception ex) when (ex is QmpException or IOException or System.Net.Sockets.SocketException or OperationCanceledException)
         {
-            item.LastError = Loc.Format("Vm_ControlFailed", ex.Message);
+            item.LastErrorText = LiveText.Format("Vm_ControlFailed", ex.Message);
         }
     }
 }

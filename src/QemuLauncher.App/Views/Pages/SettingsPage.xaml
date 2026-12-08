@@ -19,7 +19,7 @@
                         <TextBlock Style="{StaticResource SecondaryText}" Text="{loc:Tr Settings_ThemeDescription}" />
                     </StackPanel>
                 </ui:CardControl.Header>
-                <ComboBox MinWidth="180" DisplayMemberPath="Text" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" />
+                <ComboBox MinWidth="180" ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" />
             </ui:CardControl>
             <ui:CardControl Margin="0,0,0,20" Icon="{ui:SymbolIcon LocalLanguage24}">
                 <ui:CardControl.Header>
@@ -28,7 +28,7 @@
                         <TextBlock Style="{StaticResource SecondaryText}" Text="{loc:Tr Settings_LanguageDescription}" />
                     </StackPanel>
                 </ui:CardControl.Header>
-                <ComboBox MinWidth="180" DisplayMemberPath="Text" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" />
+                <ComboBox MinWidth="180" ItemTemplate="{StaticResource LocalizedItem}" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" />
             </ui:CardControl>
 
             <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Update_Section}" />

@@ -70,7 +70,7 @@ public sealed partial class LocalizationTests
     [Fact]
     public void Every_key_used_in_the_application_is_defined()
     {
-        // Literal keys only: {loc:Tr Key} in XAML, Loc.Get("Key") / Loc.Format("Key", ...) and
+        // Literal keys only: {loc:Tr Key} in XAML, Loc.Get("Key") / Loc.Format("Key", ...) (LiveText too) and
         // LocalizedOption<T>(value, "Key") in C#. Keys built at runtime ($"Theme_{t}") are not seen.
         var defined = Load("Strings.resx").Keys.ToHashSet(StringComparer.Ordinal);
         var app = RepoFiles.Get("src", "QemuLauncher.App");
@@ -99,6 +99,19 @@ public sealed partial class LocalizationTests
         Assert.Empty(missing);
     }
 
+    [Fact]
+    public void Combo_boxes_show_localized_items_through_a_template()
+    {
+        // With DisplayMemberPath the closed combo box keeps the text the selected item had when it was
+        // selected, so a language switch leaves it in the old language; the LocalizedItem template follows.
+        var views = RepoFiles.Get("src", "QemuLauncher.App", "Views");
+        var stale = Directory.EnumerateFiles(views, "*.xaml", SearchOption.AllDirectories)
+            .Where(f => File.ReadAllText(f).Contains("DisplayMemberPath=\"Text\"", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+        Assert.Empty(stale);
+    }
+
     private static IEnumerable<string> TranslationFiles() =>
         Directory.GetFiles(Folder, "Strings.*.resx").OrderBy(f => f, StringComparer.Ordinal);
 
@@ -110,7 +123,7 @@ public sealed partial class LocalizationTests
     private static HashSet<string> Placeholders(string text) =>
         Placeholder().Matches(text).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
 
-    [GeneratedRegex(@"\{loc:Tr (?<key>\w+)\}|Loc\.(?:Get|Format)\(""(?<key>\w+)""|LocalizedOption<[\w.]+>\([^,()]+, ""(?<key>\w+)""\)")]
+    [GeneratedRegex(@"\{loc:Tr (?<key>\w+)\}|(?:Loc|LiveText)\.(?:Get|Format)\(""(?<key>\w+)""|LocalizedOption<[\w.]+>\([^,()]+, ""(?<key>\w+)""\)")]
     private static partial Regex UsedKey();
 
     [GeneratedRegex(@"\{(\d+)(?:[,:][^}]*)?\}")]

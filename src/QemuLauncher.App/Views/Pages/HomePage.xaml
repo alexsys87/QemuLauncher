@@ -35,6 +35,13 @@
                         Icon="{ui:SymbolIcon Play24}"
                         ToolTip="{loc:Tr Home_RunSdImageHint}"
                         Visibility="{Binding CanRunZynqImages, Converter={StaticResource BoolToVisibility}}" />
+                    <CheckBox
+                        Margin="0,0,16,0"
+                        VerticalAlignment="Center"
+                        Content="{loc:Tr Home_ThroughUBoot}"
+                        IsChecked="{Binding ZynqThroughUBoot}"
+                        ToolTip="{loc:Tr Home_ThroughUBootHint}"
+                        Visibility="{Binding CanRunZynqImages, Converter={StaticResource BoolToVisibility}}" />
                     <ui:Button
                         Margin="0,0,8,0"
                         Command="{Binding AddExistingCommand}"

@@ -52,7 +52,7 @@ public sealed partial class LocalizationTests
         var keys = Enum.GetNames<Boards.SdImageError>().Select(n => "Sd_Error_" + n)
             .Concat(Enum.GetNames<Boards.SdImageNote>().Select(n => "Sd_Note_" + n))
             .Concat(Enum.GetNames<Boards.BootArgumentsSource>().Select(n => "Sd_BootArgs_" + n));
-        Assert.Empty(keys.Where(k => !neutral.ContainsKey(k)));
+        Assert.DoesNotContain(keys, k => !neutral.ContainsKey(k));
     }
 
     [Fact]

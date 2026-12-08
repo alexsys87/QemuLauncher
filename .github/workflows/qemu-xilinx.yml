@@ -70,8 +70,10 @@ jobs:
           cd ..
 
           # Static busybox for armhf from Debian.
-          deb=$(curl -fsSL https://deb.debian.org/debian/dists/stable/main/binary-armhf/Packages.xz | xz -d \
-                | awk '/^Package: busybox-static$/{p=1} p && /^Filename:/{print $2; exit}')
+          # Read the whole index (no early exit: with pipefail, a writer cut off by SIGPIPE fails the step).
+          curl -fsSL https://deb.debian.org/debian/dists/stable/main/binary-armhf/Packages.xz -o Packages.xz
+          deb=$(xz -dc Packages.xz | awk '/^Package: busybox-static$/{p=1} p && !f && /^Filename:/{print $2; f=1}')
+          test -n "$deb"
           curl -fsSL "https://deb.debian.org/debian/$deb" -o busybox.deb
           dpkg-deb -x busybox.deb bb
           cat > init <<'EOF'

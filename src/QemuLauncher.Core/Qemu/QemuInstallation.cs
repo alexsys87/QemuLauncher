@@ -116,10 +116,33 @@ public sealed class QemuInstallation
         return null;
     }
 
-    public bool Supports(ArchitectureProfile profile) =>
-        SystemExecutables.Contains(profile.ExecutableFileName, StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// The emulator of this folder that runs <paramref name="profile"/>, or null. qemu-system-aarch64 has every
+    /// 32-bit ARM board and CPU of qemu-system-arm (xilinx-zynq-a9, virt with cortex-a15…), so it stands in
+    /// for qemu-system-arm when that is missing: AMD/Xilinx's build and light AArch64 zips have only it.
+    /// </summary>
+    public string? ExecutableFor(ArchitectureProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (Has(profile.ExecutableFileName))
+        {
+            return profile.ExecutableFileName;
+        }
 
-    public string ExecutablePath(ArchitectureProfile profile) => Path.Combine(BinFolder, profile.ExecutableFileName);
+        return string.Equals(profile.ExecutableFileName, ArmExecutable, StringComparison.OrdinalIgnoreCase) && Has(Aarch64Executable)
+            ? Aarch64Executable
+            : null;
+    }
+
+    public bool Supports(ArchitectureProfile profile) => ExecutableFor(profile) is not null;
+
+    public string ExecutablePath(ArchitectureProfile profile) => Path.Combine(BinFolder, ExecutableFor(profile) ?? profile.ExecutableFileName);
+
+    private const string ArmExecutable = "qemu-system-arm.exe";
+
+    private const string Aarch64Executable = "qemu-system-aarch64.exe";
+
+    private bool Has(string fileName) => SystemExecutables.Contains(fileName, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Full path of a data file such as "edk2-aarch64-code.fd", or null when it is missing.</summary>
     public string? FindDataFile(string? name)

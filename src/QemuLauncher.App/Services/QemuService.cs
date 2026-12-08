@@ -21,15 +21,20 @@ public sealed partial class QemuService : ObservableObject
     private readonly SemaphoreSlim _xilinxLock = new(1, 1);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsInstalled))]
+    [NotifyPropertyChangedFor(nameof(IsInstalled), nameof(XilinxQemu), nameof(IsXilinxInstalled))]
     private QemuInstallation? _installation;
+
+    /// <summary>The installation in use is itself AMD/Xilinx's QEMU (its qemu-system-aarch64 has arm-generic-fdt-7series).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(XilinxQemu), nameof(IsXilinxInstalled))]
+    private bool _installationIsXilinx;
 
     [ObservableProperty]
     private string? _version;
 
     /// <summary>AMD/Xilinx's QEMU, downloaded by the program into <see cref="XilinxFolder"/>.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsXilinxInstalled))]
+    [NotifyPropertyChangedFor(nameof(IsXilinxInstalled), nameof(XilinxQemu))]
     private QemuInstallation? _xilinxInstallation;
 
     [ObservableProperty]
@@ -66,11 +71,33 @@ public sealed partial class QemuService : ObservableObject
 
     public bool IsInstalled => Installation is not null;
 
-    public bool IsXilinxInstalled => XilinxInstallation is not null;
+    /// <summary>
+    /// AMD/Xilinx's QEMU: the one the program downloaded, else the installation in use when the user chose
+    /// AMD/Xilinx's build as the QEMU folder.
+    /// </summary>
+    public QemuInstallation? XilinxQemu => XilinxInstallation ?? (InstallationIsXilinx ? Installation : null);
 
-    /// <summary>The QEMU that runs <paramref name="profile"/>: AMD/Xilinx's for its profiles, else the one in use.</summary>
-    public QemuInstallation? InstallationFor(ArchitectureProfile? profile) =>
-        profile?.Build == QemuBuild.Xilinx ? XilinxInstallation : Installation;
+    public bool IsXilinxInstalled => XilinxQemu is not null;
+
+    /// <summary>
+    /// The QEMU that runs <paramref name="profile"/>: AMD/Xilinx's for its profiles; for the others the one
+    /// in use, or AMD/Xilinx's when only that one has the emulator (its qemu-system-aarch64 also runs the
+    /// 32-bit ARM profiles, xilinx-zynq-a9 included).
+    /// </summary>
+    public QemuInstallation? InstallationFor(ArchitectureProfile? profile)
+    {
+        if (profile?.Build == QemuBuild.Xilinx)
+        {
+            return XilinxQemu;
+        }
+
+        if (profile is not null && Installation?.Supports(profile) != true && XilinxQemu is { } xilinx && xilinx.Supports(profile))
+        {
+            return xilinx;
+        }
+
+        return Installation;
+    }
 
     /// <summary>Uses the folder from settings, otherwise looks in the usual places; and finds AMD/Xilinx's QEMU.</summary>
     public async Task RefreshAsync()
@@ -93,7 +120,7 @@ public sealed partial class QemuService : ObservableObject
         await _xilinxLock.WaitAsync(cancellationToken);
         try
         {
-            if (XilinxInstallation is { } installed && !update)
+            if (XilinxQemu is { } installed && !update)
             {
                 return installed;
             }
@@ -275,11 +302,29 @@ public sealed partial class QemuService : ObservableObject
     private async Task SetInstallationAsync(QemuInstallation? installation)
     {
         Installation = installation;
+        InstallationIsXilinx = false;
         Version = null;
         if (installation?.SystemExecutables.FirstOrDefault(e => !Path.GetFileNameWithoutExtension(e).EndsWith('w')) is { } exe)
         {
             var result = await RunAsync(Path.Combine(installation.BinFolder, exe), ["--version"]);
             Version = QemuOutput.ParseVersion(result?.Output);
         }
+
+        InstallationIsXilinx = installation is not null && await HasXilinxMachineAsync(installation);
     }
+
+    /// <summary>The folder's qemu-system-aarch64 has AMD/Xilinx's arm-generic-fdt-7series machine.</summary>
+    private static async Task<bool> HasXilinxMachineAsync(QemuInstallation installation)
+    {
+        var aarch64 = Path.Combine(installation.BinFolder, "qemu-system-aarch64.exe");
+        if (!File.Exists(aarch64))
+        {
+            return false;
+        }
+
+        var result = await RunAsync(aarch64, ["-machine", "help"]);
+        return QemuOutput.ParseMachines(result?.Output).Any(m => m.Name == XilinxMachine);
+    }
+
+    private const string XilinxMachine = "arm-generic-fdt-7series";
 }

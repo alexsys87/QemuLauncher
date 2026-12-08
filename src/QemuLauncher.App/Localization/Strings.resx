@@ -220,7 +220,7 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Filter_Firmware" xml:space="preserve"><value>Firmware|*.fd;*.bin;*.rom|All files|*.*</value></data>
   <data name="Filter_SdImages" xml:space="preserve"><value>Zynq-7000 SD card images|*.img;*.wic;*.raw;*.sdcard|All files|*.*</value></data>
   <data name="Sd_NoZynqArchitecture" xml:space="preserve"><value>The Zynq-7000 architecture was deleted. Add it back on the Architectures page (template "ARM 32-bit armhf (Zynq-7010)").</value></data>
-  <data name="Sd_NeedQemuArm" xml:space="preserve"><value>{1} needs {0} and qemu-img. Install QEMU on the QEMU page (Architecture: {1}).</value></data>
+  <data name="Sd_NeedQemuArm" xml:space="preserve"><value>{1} needs {0} (or qemu-system-aarch64.exe) and qemu-img. Download AMD/Xilinx QEMU or install QEMU on the QEMU page (Architecture: {1}).</value></data>
   <data name="Sd_Reading" xml:space="preserve"><value>Reading {0}…</value></data>
   <data name="Sd_Error_NoPartitions" xml:space="preserve"><value>{0} is not a disk image: it has no partition table and no FAT file system.{1}</value></data>
   <data name="Sd_Error_NoBootPartition" xml:space="preserve"><value>{0} has no FAT boot partition.{1}</value></data>

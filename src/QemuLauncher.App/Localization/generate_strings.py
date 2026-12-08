@@ -230,7 +230,7 @@ S = [
 ("Filter_SdImages", "Zynq-7000 SD card images|*.img;*.wic;*.raw;*.sdcard|All files|*.*", "Образы SD-карт Zynq-7000|*.img;*.wic;*.raw;*.sdcard|Все файлы|*.*"),
 
 ("Sd_NoZynqArchitecture", "The Zynq-7000 architecture was deleted. Add it back on the Architectures page (template \"ARM 32-bit armhf (Zynq-7010)\").", "Архитектура Zynq-7000 удалена. Верните её на странице «Архитектуры» (шаблон «ARM 32-bit armhf (Zynq-7010)»)."),
-("Sd_NeedQemuArm", "{1} needs {0} and qemu-img. Install QEMU on the QEMU page (Architecture: {1}).", "Для «{1}» нужны {0} и qemu-img. Установите QEMU на странице «QEMU» (Архитектура: {1})."),
+("Sd_NeedQemuArm", "{1} needs {0} (or qemu-system-aarch64.exe) and qemu-img. Download AMD/Xilinx QEMU or install QEMU on the QEMU page (Architecture: {1}).", "Для «{1}» нужны {0} (или qemu-system-aarch64.exe) и qemu-img. Скачайте QEMU AMD/Xilinx или установите QEMU на странице «QEMU» (Архитектура: {1})."),
 ("Sd_Reading", "Reading {0}…", "Чтение {0}…"),
 ("Sd_Error_NoPartitions", "{0} is not a disk image: it has no partition table and no FAT file system.{1}", "{0} — не образ диска: в нём нет ни таблицы разделов, ни файловой системы FAT.{1}"),
 ("Sd_Error_NoBootPartition", "{0} has no FAT boot partition.{1}", "В {0} нет загрузочного раздела FAT.{1}"),

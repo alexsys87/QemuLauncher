@@ -127,21 +127,24 @@ public sealed class VmManager : IDisposable
 
     public ArchitectureProfile? ProfileOf(VmConfig config) => _qemu.Catalog.Find(config.ArchitectureId);
 
-    /// <summary>Command for a VM with the current QEMU (null QEMU: preview with bare file names).</summary>
+    /// <summary>
+    /// Command for a VM with the QEMU that runs its architecture (AMD/Xilinx's for its profiles); a missing
+    /// QEMU gives a preview with bare file names.
+    /// </summary>
     public QemuCommand? BuildCommand(StoredVm vm, int? qmpPort = null, int? consolePort = null) =>
-        ProfileOf(vm.Config) is { } profile ? QemuCommandBuilder.Build(vm.Config, profile, _qemu.Installation, vm.Folder, qmpPort, consolePort) : null;
+        ProfileOf(vm.Config) is { } profile ? QemuCommandBuilder.Build(vm.Config, profile, _qemu.InstallationFor(profile), vm.Folder, qmpPort, consolePort) : null;
 
     /// <summary>Starts QEMU for the VM; returns an error text for the user or null.</summary>
     public string? Start(VmItemViewModel item)
     {
-        if (_qemu.Installation is null)
-        {
-            return Loc.Get("Vm_NoQemu");
-        }
-
-        if (ProfileOf(item.Vm.Config) is null)
+        if (ProfileOf(item.Vm.Config) is not { } profile)
         {
             return Loc.Format("Problem_UnknownArchitecture", item.Vm.Config.ArchitectureId);
+        }
+
+        if (_qemu.InstallationFor(profile) is null)
+        {
+            return profile.Build == QemuBuild.Xilinx ? Loc.Get("Vm_NoXilinxQemu") : Loc.Get("Vm_NoQemu");
         }
 
         int telnetPort = item.Vm.Config.SerialConsole == SerialConsoleMode.Builtin ? item.Vm.Config.ConsoleTelnetPort : 0;

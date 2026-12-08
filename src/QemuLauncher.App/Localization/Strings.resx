@@ -114,6 +114,7 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Vm_AddExistingTitle" xml:space="preserve"><value>Folder of a virtual machine (with vm.json)</value></data>
   <data name="Vm_NotAVmFolder" xml:space="preserve"><value>{0} has no vm.json of QemuLauncher.</value></data>
   <data name="Vm_NoQemu" xml:space="preserve"><value>QEMU is not found. Install it on the QEMU page.</value></data>
+  <data name="Vm_NoXilinxQemu" xml:space="preserve"><value>AMD/Xilinx QEMU is not downloaded. Download it on the QEMU page.</value></data>
   <data name="Vm_ExitedWithError" xml:space="preserve"><value>QEMU exited with code {0}:
 {1}</value></data>
   <data name="Vm_ControlFailed" xml:space="preserve"><value>QEMU did not accept the command: {0}</value></data>
@@ -238,6 +239,13 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Sd_Note_CardEnlarged" xml:space="preserve"><value>QEMU needs an SD card whose size is a power of two, so the VM's card is larger than the image; the extra space is empty.</value></data>
   <data name="Sd_Note_NotZynqDeviceTree" xml:space="preserve"><value>The device tree does not look like Zynq-7000; the VM may not start.</value></data>
   <data name="Sd_Note_PhyAddressMoved" xml:space="preserve"><value>The Ethernet PHY in the device tree was moved to address 7, where QEMU emulates it (the copy is changed, not the image).</value></data>
+  <data name="Sd_Note_XilinxQemu" xml:space="preserve"><value>Runs on AMD/Xilinx QEMU (machine arm-generic-fdt-7series, {0} core(s)): the board is built from its own device tree, Ethernet and I2C work as on the board.</value></data>
+  <data name="Sd_Note_UpstreamQemu" xml:space="preserve"><value>Runs on the installed QEMU (machine xilinx-zynq-a9, one core).</value></data>
+  <data name="Sd_XilinxLooking" xml:space="preserve"><value>Looking for AMD/Xilinx QEMU on GitHub…</value></data>
+  <data name="Sd_XilinxDownloading" xml:space="preserve"><value>Downloading AMD/Xilinx QEMU: {0} of {1}…</value></data>
+  <data name="Sd_XilinxExtracting" xml:space="preserve"><value>Unpacking AMD/Xilinx QEMU…</value></data>
+  <data name="Sd_XilinxFallback" xml:space="preserve"><value>AMD/Xilinx QEMU is not available ({0}), so the installed QEMU is used.</value></data>
+  <data name="Sd_XilinxDownloadFailed" xml:space="preserve"><value>Could not download AMD/Xilinx QEMU: {0}</value></data>
   <data name="Sd_NotesImage" xml:space="preserve"><value>Image: {0} (it is not changed: the VM writes to sdcard.qcow2)</value></data>
   <data name="Sd_NotesKernel" xml:space="preserve"><value>Kernel: {0}</value></data>
   <data name="Sd_NotesDeviceTree" xml:space="preserve"><value>Device tree: {0}</value></data>
@@ -284,6 +292,8 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Arch_UefiVars" xml:space="preserve"><value>UEFI variables template</value></data>
   <data name="Arch_UefiRequired" xml:space="preserve"><value>UEFI required</value></data>
   <data name="Arch_UefiRequiredHint" xml:space="preserve"><value>"Default" firmware means UEFI (no BIOS on this machine).</value></data>
+  <data name="Arch_XilinxBuild" xml:space="preserve"><value>AMD/Xilinx QEMU</value></data>
+  <data name="Arch_XilinxBuildHint" xml:space="preserve"><value>Run by AMD/Xilinx's QEMU fork (downloaded by the program), not by the QEMU in use.</value></data>
   <data name="Arch_ExtraArgs" xml:space="preserve"><value>Extra arguments</value></data>
   <data name="Arch_Save" xml:space="preserve"><value>Save</value></data>
   <data name="Arch_Saved" xml:space="preserve"><value>Saved.</value></data>
@@ -311,6 +321,12 @@ Keep the disk images, or delete the whole folder with them?</value></data>
   <data name="Qemu_NotFound" xml:space="preserve"><value>QEMU is not found</value></data>
   <data name="Qemu_VersionUnknown" xml:space="preserve"><value>unknown</value></data>
   <data name="Qemu_FirmwareMissing" xml:space="preserve"><value>not found (UEFI will not work)</value></data>
+  <data name="Qemu_XilinxTitle" xml:space="preserve"><value>AMD/Xilinx QEMU (Zynq-7000)</value></data>
+  <data name="Qemu_XilinxDescription" xml:space="preserve"><value>AMD/Xilinx's QEMU fork runs Zynq-7000 SD images with both cores and the board's own device tree. The program downloads it from GitHub on first use; it does not replace the QEMU above.</value></data>
+  <data name="Qemu_XilinxNotInstalled" xml:space="preserve"><value>not downloaded</value></data>
+  <data name="Qemu_XilinxNotForHost" xml:space="preserve"><value>not built for 32-bit Windows</value></data>
+  <data name="Qemu_XilinxDownload" xml:space="preserve"><value>Download / update</value></data>
+  <data name="Qemu_XilinxInstalled" xml:space="preserve"><value>AMD/Xilinx QEMU is in {0}.</value></data>
   <data name="Qemu_ChooseFolder" xml:space="preserve"><value>Choose folder…</value></data>
   <data name="Qemu_Detect" xml:space="preserve"><value>Find automatically</value></data>
   <data name="Qemu_OpenFolder" xml:space="preserve"><value>Open folder</value></data>

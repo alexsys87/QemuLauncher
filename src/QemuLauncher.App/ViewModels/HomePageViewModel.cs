@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -39,7 +40,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         Machines.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
         Qemu.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(QemuService.Installation))
+            if (e.PropertyName is nameof(QemuService.Installation) or nameof(QemuService.XilinxInstallation))
             {
                 OnPropertyChanged(nameof(CanRunZynqImages));
             }
@@ -47,14 +48,21 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         Qemu.Catalog.Changed += (_, _) => OnPropertyChanged(nameof(CanRunZynqImages));
     }
 
-    /// <summary>The Zynq-7000 architecture; null when the user deleted it on the Architectures page.</summary>
-    private ArchitectureProfile? ZynqProfile => _manager.Qemu.Catalog.Find("armhf-zynq");
+    /// <summary>The Zynq-7000 architecture on the QEMU in use; null when the user deleted it on the Architectures page.</summary>
+    private ArchitectureProfile? ZynqProfile => _manager.Qemu.Catalog.Find(ArchitectureCatalog.ZynqId);
+
+    /// <summary>The Zynq-7000 architecture on AMD/Xilinx's QEMU; null when the user deleted it.</summary>
+    private ArchitectureProfile? ZynqXilinxProfile => _manager.Qemu.Catalog.Find(ArchitectureCatalog.ZynqXilinxId);
+
+    /// <summary>AMD/Xilinx's QEMU is there or can be downloaded, and its Zynq-7000 profile exists.</summary>
+    private bool CanUseXilinx => ZynqXilinxProfile is not null && (Qemu.IsXilinxInstalled || QemuService.CanDownloadXilinx);
 
     /// <summary>
-    /// The "Run Zynq-7000 image" button (and dropping an image) is offered only when the installed QEMU can
-    /// run the Zynq-7000 board, so it does not suggest that any board's card image can be started.
+    /// The "Run Zynq-7000 image" button (and dropping an image) is offered only when a QEMU can run the
+    /// Zynq-7000 board (AMD/Xilinx's, downloaded on first use, or the installed one), so it does not
+    /// suggest that any board's card image can be started.
     /// </summary>
-    public bool CanRunZynqImages => Qemu.Installation is { ImageTool: not null } qemu && ZynqProfile is { } zynq && qemu.Supports(zynq);
+    public bool CanRunZynqImages => CanUseXilinx || UpstreamZynq() is not null;
 
     public QemuService Qemu { get; }
 
@@ -95,15 +103,58 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
     }
 
     [RelayCommand]
-    private void Start(VmItemViewModel? item)
+    private async Task StartAsync(VmItemViewModel? item)
     {
         if (item is null || item.IsRunning)
         {
             return;
         }
 
+        // A VM of an AMD/Xilinx profile: download that QEMU first if it is not there yet.
+        if (_manager.ProfileOf(item.Vm.Config) is { Build: QemuBuild.Xilinx } && !Qemu.IsXilinxInstalled && QemuService.CanDownloadXilinx)
+        {
+            if (await DownloadXilinxAsync() is { } failure)
+            {
+                item.LastError = Loc.Format("Sd_XilinxDownloadFailed", failure);
+                return;
+            }
+
+            Message = null;
+        }
+
         item.LastError = _manager.Start(item);
     }
+
+    /// <summary>
+    /// Downloads AMD/Xilinx's QEMU, showing the progress in <see cref="Message"/>; returns null when it is
+    /// installed, else why not.
+    /// </summary>
+    private async Task<string?> DownloadXilinxAsync()
+    {
+        if (Qemu.IsXilinxInstalled)
+        {
+            return null;
+        }
+
+        Message = Loc.Get("Sd_XilinxLooking");
+        try
+        {
+            var progress = new Progress<DownloadProgress>(p =>
+                Message = Loc.Format("Sd_XilinxDownloading", Formatting.Size(p.BytesReceived), Formatting.Size(p.TotalBytes)));
+            await Qemu.EnsureXilinxAsync(progress, () => Message = Loc.Get("Sd_XilinxExtracting"));
+            return null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or QemuDownloadException or TaskCanceledException or IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>The Zynq-7000 profile and the installed QEMU when that QEMU can run it and create overlays.</summary>
+    private (ArchitectureProfile Profile, QemuInstallation Qemu)? UpstreamZynq() =>
+        ZynqProfile is { } profile && Qemu.Installation is { ImageTool: not null } qemu && qemu.Supports(profile)
+            ? (profile, qemu)
+            : null;
 
     /// <summary>ACPI power button: the guest shuts itself down.</summary>
     [RelayCommand]
@@ -237,22 +288,54 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
             return;
         }
 
-        if (ZynqProfile is not { } profile)
+        if (ZynqProfile is null && ZynqXilinxProfile is null)
         {
             Message = Loc.Get("Sd_NoZynqArchitecture");
             return;
         }
 
-        if (_manager.Qemu.Installation is not { } qemu || !qemu.Supports(profile) || qemu.ImageTool is null)
-        {
-            Message = Loc.Format("Sd_NeedQemuArm", profile.ExecutableFileName, profile.DisplayName);
-            return;
-        }
-
         IsImporting = true;
-        Message = Loc.Format("Sd_Reading", Path.GetFileName(imagePath));
         try
         {
+            // AMD/Xilinx's QEMU (two cores, the board's own device tree), downloaded on first use; the
+            // installed QEMU's xilinx-zynq-a9 when that is not possible.
+            ArchitectureProfile? profile = null;
+            QemuInstallation? qemu = null;
+            QemuInstallation? imageTool = null;
+            string? fallback = null;
+            if (CanUseXilinx && ZynqXilinxProfile is { } xilinxProfile)
+            {
+                if (await DownloadXilinxAsync() is { } failure)
+                {
+                    fallback = Loc.Format("Sd_XilinxFallback", failure);
+                }
+                else if (Qemu.XilinxInstallation is { } xilinx && xilinx.Supports(xilinxProfile)
+                         && (xilinx.ImageTool is not null || Qemu.Installation?.ImageTool is not null))
+                {
+                    (profile, qemu) = (xilinxProfile, xilinx);
+                    imageTool = xilinx.ImageTool is not null ? xilinx : Qemu.Installation;
+                }
+                else
+                {
+                    fallback = Loc.Format("Sd_XilinxFallback", Qemu.XilinxInstallation?.Root ?? QemuService.XilinxFolder);
+                }
+            }
+
+            if (profile is null)
+            {
+                if (UpstreamZynq() is not { } upstream)
+                {
+                    var zynq = ZynqProfile ?? ZynqXilinxProfile!;
+                    Message = string.Join(' ', new[] { fallback, Loc.Format("Sd_NeedQemuArm", zynq.ExecutableFileName, zynq.DisplayName) }.OfType<string>());
+                    return;
+                }
+
+                (profile, qemu) = upstream;
+                imageTool = upstream.Qemu;
+            }
+
+            var isXilinx = profile.Build == QemuBuild.Xilinx;
+            Message = Loc.Format("Sd_Reading", Path.GetFileName(imagePath));
             var image = await Task.Run(() => ZynqSdImage.Analyze(imagePath));
             if (image.Error is { } error)
             {
@@ -262,17 +345,19 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
 
             var name = Path.GetFileNameWithoutExtension(imagePath);
             var folder = _manager.NewFolderFor(name);
-            var files = await Task.Run(() => image.WriteBootFiles(folder));
+            // xilinx-zynq-a9 has its PHY at address 7; arm-generic-fdt-7series reads it from the device tree.
+            var files = await Task.Run(() => image.WriteBootFiles(folder, movePhy: !isXilinx));
             var sd = Path.Combine(folder, "sdcard.qcow2");
-            if (await _manager.Qemu.CreateOverlayAsync(sd, imagePath, image.SdCardSize) is { } failure)
+            if (await _manager.Qemu.CreateOverlayAsync(sd, imagePath, image.SdCardSize, imageTool) is { } overlayFailure)
             {
-                Message = Loc.Format("Sd_OverlayFailed", failure);
+                Message = Loc.Format("Sd_OverlayFailed", overlayFailure);
                 TryDeleteFolder(folder);
                 return;
             }
 
             var config = image.CreateConfig(profile, name, sd, DiskFormat.Qcow2, files);
-            config.Notes = Describe(image);
+            var notes = Notes(image, isXilinx, config.Cores, fallback);
+            config.Notes = Describe(image, notes);
             _manager.Save(new StoredVm(config, folder));
             if (Machines.FirstOrDefault(m => m.Id == config.Id) is { } item)
             {
@@ -280,7 +365,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
             }
 
             Message = string.Join(' ', new[] { Loc.Format("Sd_Started", name, image.Kernel!.Source, image.DeviceTreeFile!.Source, ConsoleText(image)) }
-                .Concat(image.Notes.Select(n => Loc.Get($"Sd_Note_{n}"))));
+                .Concat(notes));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -310,8 +395,27 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
         _ => Loc.Get("Sd_ConsoleBoth"),
     };
 
+    /// <summary>
+    /// The notes on the image and on the QEMU it runs on. The moved PHY only concerns xilinx-zynq-a9:
+    /// AMD/Xilinx's machine gets the card's device tree unchanged.
+    /// </summary>
+    private static List<string> Notes(ZynqSdImage image, bool isXilinx, int cores, string? fallback)
+    {
+        var notes = new List<string>();
+        if (fallback is not null)
+        {
+            notes.Add(fallback);
+        }
+
+        notes.Add(isXilinx ? Loc.Format("Sd_Note_XilinxQemu", cores) : Loc.Get("Sd_Note_UpstreamQemu"));
+        notes.AddRange(image.Notes
+            .Where(n => !(isXilinx && n == SdImageNote.PhyAddressMoved))
+            .Select(n => Loc.Get($"Sd_Note_{n}")));
+        return notes;
+    }
+
     /// <summary>What was found, kept in the VM's notes.</summary>
-    private static string Describe(ZynqSdImage image)
+    private static string Describe(ZynqSdImage image, IEnumerable<string> notes)
     {
         var lines = new List<string>
         {
@@ -326,7 +430,7 @@ public sealed partial class HomePageViewModel : LocalizedViewModel
 
         lines.Add(Loc.Format("Sd_NotesBootArgs", Loc.Get($"Sd_BootArgs_{image.BootArgumentsFrom}")));
         lines.Add(Loc.Format("Sd_NotesConsole", ConsoleText(image)));
-        lines.AddRange(image.Notes.Select(n => Loc.Get($"Sd_Note_{n}")));
+        lines.AddRange(notes);
         return string.Join(Environment.NewLine, lines);
     }
 

@@ -114,6 +114,7 @@
   <data name="Vm_AddExistingTitle" xml:space="preserve"><value>Папка виртуальной машины (с vm.json)</value></data>
   <data name="Vm_NotAVmFolder" xml:space="preserve"><value>В {0} нет файла vm.json от QemuLauncher.</value></data>
   <data name="Vm_NoQemu" xml:space="preserve"><value>QEMU не найден. Установите его на странице «QEMU».</value></data>
+  <data name="Vm_NoXilinxQemu" xml:space="preserve"><value>QEMU AMD/Xilinx не скачан. Скачайте его на странице «QEMU».</value></data>
   <data name="Vm_ExitedWithError" xml:space="preserve"><value>QEMU завершился с кодом {0}:
 {1}</value></data>
   <data name="Vm_ControlFailed" xml:space="preserve"><value>QEMU не принял команду: {0}</value></data>
@@ -238,6 +239,13 @@
   <data name="Sd_Note_CardEnlarged" xml:space="preserve"><value>QEMU нужна SD-карта размером со степень двойки, поэтому карта машины больше образа; лишнее место пустое.</value></data>
   <data name="Sd_Note_NotZynqDeviceTree" xml:space="preserve"><value>Дерево устройств не похоже на Zynq-7000; машина может не запуститься.</value></data>
   <data name="Sd_Note_PhyAddressMoved" xml:space="preserve"><value>PHY Ethernet в дереве устройств перенесён на адрес 7, где его эмулирует QEMU (изменена копия, а не образ).</value></data>
+  <data name="Sd_Note_XilinxQemu" xml:space="preserve"><value>Запущено на QEMU AMD/Xilinx (машина arm-generic-fdt-7series, ядер: {0}): плата собирается по её же дереву устройств, Ethernet и I2C работают как на плате.</value></data>
+  <data name="Sd_Note_UpstreamQemu" xml:space="preserve"><value>Запущено на установленном QEMU (машина xilinx-zynq-a9, одно ядро).</value></data>
+  <data name="Sd_XilinxLooking" xml:space="preserve"><value>Поиск QEMU AMD/Xilinx на GitHub…</value></data>
+  <data name="Sd_XilinxDownloading" xml:space="preserve"><value>Скачивание QEMU AMD/Xilinx: {0} из {1}…</value></data>
+  <data name="Sd_XilinxExtracting" xml:space="preserve"><value>Распаковка QEMU AMD/Xilinx…</value></data>
+  <data name="Sd_XilinxFallback" xml:space="preserve"><value>QEMU AMD/Xilinx недоступен ({0}), поэтому используется установленный QEMU.</value></data>
+  <data name="Sd_XilinxDownloadFailed" xml:space="preserve"><value>Не удалось скачать QEMU AMD/Xilinx: {0}</value></data>
   <data name="Sd_NotesImage" xml:space="preserve"><value>Образ: {0} (не изменяется: машина пишет в sdcard.qcow2)</value></data>
   <data name="Sd_NotesKernel" xml:space="preserve"><value>Ядро: {0}</value></data>
   <data name="Sd_NotesDeviceTree" xml:space="preserve"><value>Дерево устройств: {0}</value></data>
@@ -284,6 +292,8 @@
   <data name="Arch_UefiVars" xml:space="preserve"><value>Шаблон переменных UEFI</value></data>
   <data name="Arch_UefiRequired" xml:space="preserve"><value>Нужен UEFI</value></data>
   <data name="Arch_UefiRequiredHint" xml:space="preserve"><value>Прошивка «по умолчанию» означает UEFI (у машины нет BIOS).</value></data>
+  <data name="Arch_XilinxBuild" xml:space="preserve"><value>QEMU AMD/Xilinx</value></data>
+  <data name="Arch_XilinxBuildHint" xml:space="preserve"><value>Запускается форком QEMU от AMD/Xilinx (программа скачивает его сама), а не используемым QEMU.</value></data>
   <data name="Arch_ExtraArgs" xml:space="preserve"><value>Доп. аргументы</value></data>
   <data name="Arch_Save" xml:space="preserve"><value>Сохранить</value></data>
   <data name="Arch_Saved" xml:space="preserve"><value>Сохранено.</value></data>
@@ -311,6 +321,12 @@
   <data name="Qemu_NotFound" xml:space="preserve"><value>QEMU не найден</value></data>
   <data name="Qemu_VersionUnknown" xml:space="preserve"><value>неизвестна</value></data>
   <data name="Qemu_FirmwareMissing" xml:space="preserve"><value>не найдена (UEFI работать не будет)</value></data>
+  <data name="Qemu_XilinxTitle" xml:space="preserve"><value>QEMU AMD/Xilinx (Zynq-7000)</value></data>
+  <data name="Qemu_XilinxDescription" xml:space="preserve"><value>Форк QEMU от AMD/Xilinx запускает образы SD Zynq-7000 на двух ядрах и по дереву устройств самой платы. Программа скачивает его с GitHub при первом использовании; он не заменяет QEMU выше.</value></data>
+  <data name="Qemu_XilinxNotInstalled" xml:space="preserve"><value>не скачан</value></data>
+  <data name="Qemu_XilinxNotForHost" xml:space="preserve"><value>не собирается для 32-битной Windows</value></data>
+  <data name="Qemu_XilinxDownload" xml:space="preserve"><value>Скачать / обновить</value></data>
+  <data name="Qemu_XilinxInstalled" xml:space="preserve"><value>QEMU AMD/Xilinx находится в {0}.</value></data>
   <data name="Qemu_ChooseFolder" xml:space="preserve"><value>Выбрать папку…</value></data>
   <data name="Qemu_Detect" xml:space="preserve"><value>Найти автоматически</value></data>
   <data name="Qemu_OpenFolder" xml:space="preserve"><value>Открыть папку</value></data>

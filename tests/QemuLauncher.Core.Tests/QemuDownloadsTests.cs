@@ -40,6 +40,35 @@ public sealed class QemuDownloadsTests
     }
 
     [Fact]
+    public void Xilinx_release_gives_the_newest_win64_build_also_to_arm64()
+    {
+        const string json = """
+            {
+              "tag_name": "qemu-xilinx",
+              "html_url": "https://github.com/o/r/releases/tag/qemu-xilinx",
+              "assets": [
+                { "name": "qemu-xilinx-2025.2-win64-portable.zip", "size": 10, "browser_download_url": "https://example.test/old.zip" },
+                { "name": "qemu-xilinx-2026.2-win64-portable.zip", "size": 30, "browser_download_url": "https://example.test/new.zip" },
+                { "name": "qemu-xilinx-2026.2-win64-portable.zip.sha256", "size": 1, "browser_download_url": "https://example.test/new.zip.sha256" },
+                { "name": "qemu-10.1.2-win64-portable.zip", "size": 100, "browser_download_url": "https://example.test/upstream.zip" }
+              ]
+            }
+            """;
+        var x64 = QemuDownloader.ParseGitHubXilinxRelease(json, QemuHost.X64)!;
+        Assert.Equal("2026.2", x64.Version);
+        Assert.Equal("2026.2", x64.FolderName);
+        Assert.Equal(new Uri("https://example.test/new.zip"), x64.DownloadUrl);
+        Assert.Equal(new Uri("https://example.test/new.zip.sha256"), x64.ChecksumUrl);
+        Assert.Equal(QemuSource.GitHubXilinx, x64.Source);
+        Assert.False(x64.IsInstaller);
+
+        // Windows on ARM runs the x64 build; nothing is built for 32-bit Windows.
+        Assert.Equal(x64.DownloadUrl, QemuDownloader.ParseGitHubXilinxRelease(json, QemuHost.Arm64)!.DownloadUrl);
+        Assert.Null(QemuDownloader.ParseGitHubXilinxRelease(json, QemuHost.X86));
+        Assert.Null(QemuDownloader.ParseGitHubXilinxRelease("""{ "assets": [] }""", QemuHost.X64));
+    }
+
+    [Fact]
     public void Portable_release_asset_is_chosen_for_the_host()
     {
         const string json = """

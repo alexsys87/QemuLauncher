@@ -205,6 +205,14 @@
                         <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Arch_UefiRequiredHint}" />
                     </Grid>
                     <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Arch_XilinxBuild}" />
+                        <Grid Grid.Column="1">
+                            <ui:ToggleSwitch IsChecked="{Binding UsesXilinxBuild}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldHint}" Text="{loc:Tr Arch_XilinxBuildHint}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Arch_ExtraArgs}" />
                         <Grid Grid.Column="1">

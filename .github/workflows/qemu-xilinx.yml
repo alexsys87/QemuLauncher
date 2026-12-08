@@ -12,7 +12,9 @@ name: qemu-xilinx
 #
 # The zip is tested on a clean PATH: the machines are listed, and Linux (built here from kernel.org for
 # multi_v7, with a busybox initramfs) boots on xilinx-zynq-a9 and on arm-generic-fdt-7series; the serial
-# logs show the CPU count, the network (DHCP from QEMU's user network) and the I2C devices of each run.
+# logs show the CPU count, the network (DHCP from QEMU's user network), the SD card (if=sd, as QemuLauncher
+# attaches it) and the I2C devices of each run. QemuLauncher downloads the zip itself for its Zynq-7000
+# one-click start (profile "armhf-zynq-xilinx").
 #
 # The tag has no version digits on purpose: QemuLauncher's updater ignores it. It is a pre-release so
 # it never becomes the repository's "latest" release. Pull requests build and test, but do not publish.
@@ -53,7 +55,7 @@ jobs:
         id: cache
         with:
           path: guest
-          key: zynq-guest-linux-${{ env.LINUX_VERSION }}-v1
+          key: zynq-guest-linux-${{ env.LINUX_VERSION }}-v2
 
       - name: Build the kernel, device trees and initramfs
         if: steps.cache.outputs.cache-hit != 'true'
@@ -91,6 +93,9 @@ jobs:
           echo "=== QEMU-TEST: network"
           ip link
           ip link set eth0 up && udhcpc -i eth0 -n -q -t 6 -T 2 -s /bin/true 2>&1 | tail -n 3
+          echo "=== QEMU-TEST: SD card"
+          for i in 1 2 3 4 5; do grep -q mmcblk /proc/partitions && break; sleep 1; done
+          grep mmcblk /proc/partitions || echo "no SD card"
           echo "=== QEMU-TEST: I2C devices"
           ls /sys/bus/i2c/devices 2>&1
           echo "=== QEMU-TEST: kernel messages"
@@ -259,7 +264,11 @@ jobs:
             $qemuArgs = $machine + @('-m', $memory, '-smp', $cpus, '-display', 'none',
               '-kernel', "$guest\zImage", '-dtb', "$guest\$dtb", '-initrd', "$guest\initramfs.cpio.gz",
               '-append', '"console=ttyPS0,115200 earlycon rdinit=/init"', '-nic', 'user',
+              '-drive', "if=sd,id=sd0,format=qcow2,file=$dir\sd.qcow2",
               '-serial', "file:$dir\serial0.log", '-serial', "file:$dir\serial1.log")
+            # The SD card as QemuLauncher attaches it (if=sd; a power-of-two size).
+            & "$bin\qemu-img.exe" create -q -f qcow2 "$dir\sd.qcow2" 64M
+            if ($LASTEXITCODE -ne 0) { throw 'qemu-img create failed' }
             Write-Host "qemu-system-aarch64 $($qemuArgs -join ' ')"
             $p = Start-Process $qemu -ArgumentList $qemuArgs -PassThru -RedirectStandardError "$dir\stderr.log"
             $done = $false
@@ -277,9 +286,12 @@ jobs:
             $summary = "$name : Linux started=$($log -match 'Linux version'), init done=$done"
             if ($log -match 'CPUs online: (\d+)') { $summary += ", CPUs=$($Matches[1])" }
             if ($log -match 'lease of [0-9.]+ obtained') { $summary += ', DHCP=ok' } else { $summary += ', DHCP=no' }
+            $sd = $log -match '\bmmcblk0\b'
+            $summary += ", SD=$(if ($sd) { 'ok' } else { 'no' })"
             Write-Host $summary
             "* $summary" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             if ($required -and -not ($log -match 'Linux version')) { throw "$name : Linux did not start" }
+            if ($required -and $done -and -not $sd) { throw "$name : the SD card (if=sd) is not seen by Linux" }
           }
 
           # Upstream's machine as QemuLauncher starts it (1 CPU: with -kernel, -smp 2 overlaps the boot ROMs).

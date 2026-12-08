@@ -43,6 +43,45 @@
                 </StackPanel>
             </ui:Card>
 
+            <!-- AMD/Xilinx's QEMU for Zynq-7000, kept apart from the installation in use. -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Qemu_XilinxTitle}" />
+            <ui:Card Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Margin="0,0,0,8" Text="{loc:Tr Qemu_XilinxDescription}" TextWrapping="Wrap" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Folder}" />
+                        <TextBlock Grid.Column="1" Margin="0,4" Text="{Binding XilinxFolderText}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="{loc:Tr Qemu_Version}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,4" Text="{Binding XilinxVersionText}" />
+                    </Grid>
+                    <ProgressBar
+                        Margin="0,8,0,8"
+                        IsIndeterminate="{Binding IsXilinxProgressIndeterminate}"
+                        Maximum="100"
+                        Value="{Binding XilinxProgress}"
+                        Visibility="{Binding IsXilinxBusy, Converter={StaticResource BoolToVisibility}}" />
+                    <ui:InfoBar
+                        Margin="0,8,0,0"
+                        IsClosable="False"
+                        IsOpen="True"
+                        Message="{Binding XilinxStatus}"
+                        Severity="{Binding XilinxStatusIsError, Converter={StaticResource ErrorSeverity}}"
+                        Visibility="{Binding XilinxStatus, Converter={StaticResource NullToVisibility}}" />
+                    <WrapPanel Margin="0,12,0,0">
+                        <ui:Button Margin="0,0,8,0" Command="{Binding DownloadXilinxCommand}" Content="{loc:Tr Qemu_XilinxDownload}" Icon="{ui:SymbolIcon ArrowDownload24}" />
+                        <ui:Button Command="{Binding OpenXilinxFolderCommand}" Content="{loc:Tr Qemu_OpenFolder}" Icon="{ui:SymbolIcon Open24}" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:Card>
+
             <!-- Download. -->
             <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Qemu_Download}" />
             <ui:Card Margin="0,0,0,20">

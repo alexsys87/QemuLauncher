@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,12 +10,15 @@ using QemuLauncher.Core.Qemu;
 namespace QemuLauncher.App.Services;
 
 /// <summary>
-/// The QEMU installation in use and the architecture catalog. Runs short QEMU commands
-/// (--version, -machine help, qemu-img create) and captures their output.
+/// The QEMU installation in use, AMD/Xilinx's QEMU (for profiles with <see cref="QemuBuild.Xilinx"/>)
+/// and the architecture catalog. Runs short QEMU commands (--version, -machine help, qemu-img create)
+/// and captures their output.
 /// </summary>
 public sealed partial class QemuService : ObservableObject
 {
     private readonly SettingsService _settings;
+    private readonly QemuDownloader _downloader;
+    private readonly SemaphoreSlim _xilinxLock = new(1, 1);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInstalled))]
@@ -23,14 +27,29 @@ public sealed partial class QemuService : ObservableObject
     [ObservableProperty]
     private string? _version;
 
-    public QemuService(SettingsService settings)
+    /// <summary>AMD/Xilinx's QEMU, downloaded by the program into <see cref="XilinxFolder"/>.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsXilinxInstalled))]
+    private QemuInstallation? _xilinxInstallation;
+
+    [ObservableProperty]
+    private string? _xilinxVersion;
+
+    public QemuService(SettingsService settings, HttpClient http)
     {
         _settings = settings;
+        _downloader = new QemuDownloader(http);
         Catalog = new ArchitectureCatalog(Path.Combine(SettingsService.DataFolder, "architectures.json"));
     }
 
     /// <summary>Portable builds downloaded by the program live here, one folder per version.</summary>
     public static string ManagedFolder { get; } = Path.Combine(SettingsService.DataFolder, "qemu");
+
+    /// <summary>AMD/Xilinx's QEMU downloaded by the program lives here, one folder per version.</summary>
+    public static string XilinxFolder { get; } = Path.Combine(SettingsService.DataFolder, "qemu-xilinx");
+
+    /// <summary>A build of AMD/Xilinx's QEMU is published for this machine (not for 32-bit Windows).</summary>
+    public static bool CanDownloadXilinx => QemuDownloader.XilinxHost(DefaultHost) is not null;
 
     /// <summary>The machine running this program is Windows on ARM.</summary>
     public static bool IsArm64Host => RuntimeInformation.OSArchitecture == Architecture.Arm64;
@@ -47,12 +66,104 @@ public sealed partial class QemuService : ObservableObject
 
     public bool IsInstalled => Installation is not null;
 
-    /// <summary>Uses the folder from settings, otherwise looks in the usual places.</summary>
+    public bool IsXilinxInstalled => XilinxInstallation is not null;
+
+    /// <summary>The QEMU that runs <paramref name="profile"/>: AMD/Xilinx's for its profiles, else the one in use.</summary>
+    public QemuInstallation? InstallationFor(ArchitectureProfile? profile) =>
+        profile?.Build == QemuBuild.Xilinx ? XilinxInstallation : Installation;
+
+    /// <summary>Uses the folder from settings, otherwise looks in the usual places; and finds AMD/Xilinx's QEMU.</summary>
     public async Task RefreshAsync()
     {
         var chosen = _settings.Settings.QemuFolder;
         var found = await Task.Run(() => QemuInstallation.TryOpen(chosen) ?? QemuInstallation.Detect(ManagedFolder));
         await SetInstallationAsync(found);
+        await SetXilinxInstallationAsync(await Task.Run(FindXilinx));
+    }
+
+    /// <summary>
+    /// AMD/Xilinx's QEMU: the one already downloaded, else downloads the newest build from the
+    /// "qemu-xilinx" release of the portable-build repository and unpacks it into <see cref="XilinxFolder"/>.
+    /// <paramref name="extracting"/> is called when the download is done and unpacking starts.
+    /// </summary>
+    /// <param name="update">Also when it is there: downloads a newer build if the release has one.</param>
+    /// <exception cref="QemuDownloadException">No build for this machine, or the download failed.</exception>
+    public async Task<QemuInstallation> EnsureXilinxAsync(IProgress<DownloadProgress>? progress = null, Action? extracting = null, bool update = false, CancellationToken cancellationToken = default)
+    {
+        await _xilinxLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (XilinxInstallation is { } installed && !update)
+            {
+                return installed;
+            }
+
+            var parts = _settings.Settings.PortableRepository.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var (owner, repository) = parts.Length == 2 ? (parts[0], parts[1]) : ("alexsys87", "QemuLauncher");
+            var package = await _downloader.FindGitHubXilinxAsync(owner, repository, DefaultHost, cancellationToken)
+                          ?? throw new QemuDownloadException($"{owner}/{repository}: {QemuDownloader.XilinxTag}");
+            if (XilinxInstallation is { } current
+                && string.Equals(Path.GetFileName(current.Root.TrimEnd(Path.DirectorySeparatorChar)), package.FolderName, StringComparison.OrdinalIgnoreCase))
+            {
+                return current;
+            }
+
+            var downloads = Path.Combine(Path.GetTempPath(), "QemuLauncher");
+            var file = await _downloader.DownloadAsync(package, downloads, progress, cancellationToken);
+            extracting?.Invoke();
+            var target = Path.Combine(XilinxFolder, package.FolderName);
+            await Task.Run(() => QemuDownloader.ExtractPortable(file, target), cancellationToken);
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            var found = QemuInstallation.TryOpen(target)
+                        ?? throw new QemuDownloadException(target);
+            await SetXilinxInstallationAsync(found);
+            return found;
+        }
+        finally
+        {
+            _xilinxLock.Release();
+        }
+    }
+
+    /// <summary>The newest version folder in <see cref="XilinxFolder"/> that holds QEMU.</summary>
+    private static QemuInstallation? FindXilinx()
+    {
+        try
+        {
+            if (!Directory.Exists(XilinxFolder))
+            {
+                return null;
+            }
+
+            return Directory.EnumerateDirectories(XilinxFolder)
+                .Where(d => !d.EndsWith(".new", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(d => System.Version.TryParse(Path.GetFileName(d), out var v) ? v : new System.Version(0, 0))
+                .ThenByDescending(d => d, StringComparer.OrdinalIgnoreCase)
+                .Select(QemuInstallation.TryOpen)
+                .FirstOrDefault(q => q is not null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private async Task SetXilinxInstallationAsync(QemuInstallation? installation)
+    {
+        XilinxInstallation = installation;
+        XilinxVersion = null;
+        if (installation?.SystemExecutables.FirstOrDefault(e => !Path.GetFileNameWithoutExtension(e).EndsWith('w')) is { } exe)
+        {
+            var result = await RunAsync(Path.Combine(installation.BinFolder, exe), ["--version"]);
+            XilinxVersion = QemuOutput.ParseVersion(result?.Output);
+        }
     }
 
     /// <summary>Remembers <paramref name="folder"/> if it holds QEMU; returns false otherwise.</summary>
@@ -121,7 +232,7 @@ public sealed partial class QemuService : ObservableObject
     /// <summary>"-machine help" / "-cpu help" of an architecture, parsed; empty when QEMU is missing.</summary>
     public async Task<(IReadOnlyList<QemuChoice> Machines, IReadOnlyList<QemuChoice> Cpus)> QueryChoicesAsync(ArchitectureProfile profile)
     {
-        if (Installation is not { } qemu || !qemu.Supports(profile))
+        if (InstallationFor(profile) is not { } qemu || !qemu.Supports(profile))
         {
             return (Array.Empty<QemuChoice>(), Array.Empty<QemuChoice>());
         }
@@ -145,10 +256,13 @@ public sealed partial class QemuService : ObservableObject
         return result is { ExitCode: 0 } ? null : result?.Output.Trim() ?? tool;
     }
 
-    /// <summary>Creates a qcow2 overlay over an existing raw image; returns null on success or QEMU's message.</summary>
-    public async Task<string?> CreateOverlayAsync(string overlay, string backing, long sizeBytes)
+    /// <summary>
+    /// Creates a qcow2 overlay over an existing raw image with the qemu-img of <paramref name="installation"/>
+    /// (default: the one in use); returns null on success or QEMU's message.
+    /// </summary>
+    public async Task<string?> CreateOverlayAsync(string overlay, string backing, long sizeBytes, QemuInstallation? installation = null)
     {
-        if (Installation?.ImageTool is not { } tool)
+        if ((installation ?? Installation)?.ImageTool is not { } tool)
         {
             return "qemu-img.exe";
         }

@@ -125,7 +125,8 @@ jobs:
           # The device tree's name: under xilinx/ when U-Boot takes the Zynq ones from dts/upstream.
           dt=zynq-zybo
           if grep -q '^CONFIG_OF_UPSTREAM=y' u-boot/.config; then dt=xilinx/zynq-zybo; fi
-          make -s -C u-boot -j"$(nproc)" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- DEVICE_TREE="$dt"
+          # U-Boot proper and the tools (mkimage) only: the SPL takes the FSBL's place on a board and is not used.
+          make -s -C u-boot -j"$(nproc)" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- DEVICE_TREE="$dt" u-boot.bin tools
           ubootdtb=$(ls u-boot/u-boot.dtb u-boot/dts/dt.dtb 2>/dev/null | head -n 1)
           test -n "$ubootdtb"
           mkimage=u-boot/tools/mkimage
